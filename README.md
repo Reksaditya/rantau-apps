@@ -69,6 +69,7 @@ Buka **SQL Editor** pada dashboard project Supabase Anda, lalu salin dan jalanka
 
 - [`supabase/migrations/20261207024347_subscription_benefits.sql`](supabase/migrations/20261207024347_subscription_benefits.sql)
 - [`supabase/migrations/20261207034545_five_hour_login_session.sql`](supabase/migrations/20261207034545_five_hour_login_session.sql)
+- [`supabase/migrations/20261207044027_reserve_first_roadmap.sql`](supabase/migrations/20261207044027_reserve_first_roadmap.sql)
 
 Untuk database yang sudah memakai skema awal, jalankan migrasi lanjutan yang belum terpasang sesuai urutan di atas. Sesi dihitung selama lima jam sejak login di Supabase.
 

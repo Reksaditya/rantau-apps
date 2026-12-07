@@ -36,7 +36,9 @@ export default async function NewRoadmapPage({ searchParams }: {
         </h1>
         <p className="mt-1 text-sm text-[#52645D]">
           {isRevision ? "Perbarui kondisi dan target usaha. Versi sebelumnya tetap tersedia di riwayat."
-            : "Ceritakan kondisi usaha agar Rintis dapat menyusun strategi dan langkah kerja."}
+            : entitlement.tier === "starter"
+              ? "Buat satu roadmap gratis dengan ringkasan bisnis dan tiga tahap awal."
+              : "Ceritakan kondisi usaha agar Rintis dapat menyusun strategi dan langkah kerja."}
         </p>
       </div>
       <RoadmapGeneratorForm initialProfile={initialProfile} mode="generate_roadmap" isRevision={isRevision} />

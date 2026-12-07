@@ -83,7 +83,7 @@ Rintis bukan sekadar generator ide bisnis. Platform ini dirancang untuk membantu
 | --- | --- | --- |
 | **US-01** | Sebagai pengunjung, saya ingin memahami manfaat Rintis dan perbedaan paket langganannya sebelum mendaftar. | 1. Landing page menampilkan masalah, solusi, cara kerja, fitur utama, dan paket langganan.<br>2. Halaman `/pricing` menampilkan perbandingan jelas antara Starter, Growth, dan Max dan manfaat masing-masing. |
 | **US-02** | Sebagai pengguna baru, saya ingin membuat akun, masuk, dan mengisi profil kondisi bisnis saya. | 1. Registrasi dan login via Supabase Auth berhasil membuat sesi serta profil default (`starter`).<br>2. Pengguna dapat menyimpan dan memperbarui data profil bisnis di database. |
-| **US-03** | Sebagai entrepreneur, saya ingin memasukkan ide atau kondisi usaha saya agar AI membuatkan roadmap bisnis yang terstruktur. | 1. Form input menyesuaikan pertanyaan dengan tahap bisnis (`not_started`, `starting`, `running`).<br>2. Server memeriksa sisa kuota harian sebelum memanggil Gemini API.<br>3. Output AI tervalidasi mencakup 12 komponen wajib dan disimpan sebagai versi roadmap baru tanpa menimpa roadmap lama. |
+| **US-03** | Sebagai entrepreneur, saya ingin memasukkan ide atau kondisi usaha saya agar AI membuatkan roadmap bisnis yang terstruktur. | 1. Form input menyesuaikan pertanyaan dengan tahap bisnis (`not_started`, `starting`, `running`).<br>2. Server memeriksa slot Starter atau kuota paket berbayar sebelum memanggil Gemini API.<br>3. Output AI tervalidasi mencakup 12 komponen wajib dan disimpan sebagai versi roadmap baru tanpa menimpa roadmap lama. |
 | **US-04** | Sebagai pengguna, saya ingin menandai status setiap tugas pada roadmap agar saya mengetahui progres eksekusi bisnis saya. | 1. Pengguna dapat mengubah status task menjadi `not_started`, `in_progress`, atau `completed`.<br>2. Persentase progres roadmap dihitung ulang di server dan disimpan ke database. |
 | **US-05** | Sebagai pengguna Growth/Max, saya ingin berdiskusi dengan AI Business Assistant yang memahami roadmap bisnis saya. | 1. Pengguna Starter melihat informasi *upgrade* saat mengakses halaman Assistant.<br>2. Pengguna Growth/Max dapat memilih roadmap sebagai konteks, mengirim pertanyaan, melihat riwayat pesan, dan kuota hariannya tercatat di database. |
 | **US-06** | Sebagai anggota komunitas, saya ingin membaca, mencari, membuat, serta mengomentari diskusi bisnis di forum. | 1. Daftar diskusi dapat difilter berdasarkan kategori dan kata kunci pencarian.<br>2. Pengguna hanya dapat mengedit atau menghapus postingan/komentar miliknya sendiri (ditegakkan di server dan RLS). |
@@ -194,7 +194,7 @@ Rintis bukan sekadar generator ide bisnis. Platform ini dirancang untuk membantu
 ### 8.2 Alur Utama Pengguna Baru (Dari Ide ke Eksekusi Roadmap)
 1. Pengguna masuk ke `/dashboard` lalu menekan tombol **Buat Roadmap Baru** (`/roadmaps/new`).
 2. Pengguna memilih kondisi usaha (misalnya: *Belum dimulai*), mengisi ide, modal, lokasi, dan target pelanggan, lalu menekan **Generate Roadmap**.
-3. Server memvalidasi kuota harian, memanggil Gemini API, memvalidasi skema JSON, dan menyimpan data ke database.
+3. Server memeriksa akses pembuatan roadmap, memanggil Gemini API, memvalidasi skema JSON, dan menyimpan data ke database.
 4. Pengguna diarahkan ke `/roadmaps/[id]`, membaca analisis 12 poin, dan mulai mencentang *task* pada Tahap 1 seiring berjalannya eksekusi usaha.
 
 ---
@@ -219,6 +219,7 @@ Rintis bukan sekadar generator ide bisnis. Platform ini dirancang untuk membantu
 | Ekspor | — | Roadmap | Roadmap dan kerangka slide pitch |
 
 ### 9.2 Aturan Pemakaian dan Periode
+- Starter dapat menyusun satu roadmap per akun. Selama roadmap pertama belum tersimpan, pengguna bisa mencoba lagi setelah kegagalan. Hanya satu proses pembuatan yang dapat berjalan pada satu waktu per akun.
 - Versi terdahulu tetap tersimpan. Riwayat versi tersedia untuk Growth dan Max.
 - Laporan kesiapan Growth dan Max serta kerangka slide pitch deck Max dapat diunduh ketika minimal 50% tugas pada versi roadmap yang dipilih sudah selesai.
 - Batas kirim ulang Growth dihitung per tugas dan diperbarui pukul 00.00 WIB. Batas pemakaian wajar Asisten AI diperiksa oleh server.
@@ -230,7 +231,7 @@ Rintis bukan sekadar generator ide bisnis. Platform ini dirancang untuk membantu
 
 ### 10.1 AI Roadmap Generation Workflow
 1. **Input Adaptif:** Jika pengguna memilih `not_started`, form menekankan pada ide produk, estimasi modal awal, dan target pasar yang ingin dicoba. Jika memilih `running`, form menekankan pada omzet/kondisi saat ini, produk utama, dan kendala stagnasi yang dihadapi.
-2. **Validasi Server & Kuota:** Route Handler memvalidasi input dengan Zod dan memanggil RPC `check_and_increment_quota`.
+2. **Validasi Server & Kuota:** Route Handler memvalidasi input dengan Zod. Starter memesan slot roadmap pertama selama proses AI, sedangkan Growth dan Max memakai RPC `check_and_increment_quota`.
 3. **Pemanggilan Gemini Terstruktur:** Server mengirimkan *system instruction* adaptif ke Gemini API dengan `responseMimeType: "application/json"`.
 4. **Penyimpanan Transaksional:** Setelah lolos validasi `RoadmapAIResponseSchema`, server menyimpan dokumen ke tabel `roadmaps`, mengiterasi penyimpanan tahapan ke `roadmap_stages`, dan menyimpan setiap *action item* ke `roadmap_tasks`.
 
