@@ -95,6 +95,7 @@ Rintis bukan sekadar generator ide bisnis. Platform ini dirancang untuk membantu
 
 ### FR-01 — Autentikasi & Manajemen Profil
 - Mendukung registrasi dengan nama lengkap, email, dan kata sandi melalui Supabase Auth.
+- Pendaftaran langsung membuat sesi. Pengguna dapat memakai alamat email contoh dengan format seperti `nama-uji@example.com`.
 - Saat pengguna baru terdaftar, sistem otomatis membuat baris pada tabel `profiles` dan `subscriptions` dengan paket default `starter` (`active`).
 - Mendukung login, logout, dan proteksi rute aplikasi menggunakan *middleware* sesi Supabase.
 - Sesi login berlaku selama lima jam sejak masuk. Setelah batas waktu tercapai, pengguna harus masuk kembali.

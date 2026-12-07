@@ -72,6 +72,8 @@ Buka **SQL Editor** pada dashboard project Supabase Anda, lalu salin dan jalanka
 
 Untuk database yang sudah memakai skema awal, jalankan migrasi lanjutan yang belum terpasang sesuai urutan di atas. Sesi dihitung selama lima jam sejak login di Supabase.
 
+Di Supabase, buka **Authentication → Sign In / Providers → Email** lalu matikan **Confirm email** agar pendaftaran langsung membuat sesi. Formulir menerima alamat contoh seperti `nama-uji@example.com`.
+
 Untuk mengaktifkan ruang kerja mentor, operator menautkan ID akun mentor dari `profiles.id` ke ID profil praktisi dari `mentors.id` pada tabel `mentor_staff`. Akun tersebut bisa menerbitkan jadwal grup dan mengirim review dari menu **Ruang kerja mentor** di direktori. Tautan sesi grup diisi oleh mentor saat menerbitkan jadwal. Pengingat tugas tampil di dashboard.
 
 ### 4. Jalankan Server Pengembangan

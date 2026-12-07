@@ -16,21 +16,19 @@ export default function RegisterPage() {
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
-  const [successMsg, setSuccessMsg] = useState<string | null>(null);
 
   const { isSupabaseConfigured } = getPublicEnv();
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     setErrorMsg(null);
-    setSuccessMsg(null);
 
     if (fullName.trim().length < 2) {
       setErrorMsg("Nama lengkap minimal 2 karakter.");
       return;
     }
-    if (!email.trim().includes("@")) {
-      setErrorMsg("Masukkan alamat email yang valid.");
+    if (!email.trim()) {
+      setErrorMsg("Isi alamat email untuk akun Anda.");
       return;
     }
     if (password.length < 6) {
@@ -57,35 +55,14 @@ export default function RegisterPage() {
         return;
       }
 
-      if (data.user && data.session) {
-        // Pastikan baris profiles dan subscriptions ('starter') tersedia jika trigger belum aktif
-        await supabase.from("profiles").upsert(
-          {
-            id: data.user.id,
-            full_name: fullName.trim(),
-            email: email.trim(),
-          },
-          { onConflict: "id" }
-        );
-
-        await supabase.from("subscriptions").upsert(
-          {
-            user_id: data.user.id,
-            plan_tier: "starter",
-            status: "active",
-          },
-          { onConflict: "user_id" }
-        );
-
-        router.push("/onboarding");
-        router.refresh();
+      if (!data.session) {
+        setErrorMsg("Sesi pendaftaran belum tersedia. Hubungi pengelola Rintis jika masalah berlanjut.");
+        setLoading(false);
         return;
       }
 
-      setSuccessMsg(
-        "Pendaftaran berhasil. Silakan periksa kotak masuk email Anda apabila verifikasi email diaktifkan di Supabase, atau langsung masuk ke akun."
-      );
-      setLoading(false);
+      router.replace("/onboarding");
+      router.refresh();
     } catch (err) {
       setErrorMsg(
         err instanceof Error
@@ -125,14 +102,6 @@ export default function RegisterPage() {
           )}
 
           {errorMsg && <AlertBanner variant="error" message={errorMsg} />}
-          {successMsg && (
-            <AlertBanner
-              variant="success"
-              message={successMsg}
-              actionHref="/login"
-              actionLabel="Halaman Masuk"
-            />
-          )}
 
           <form onSubmit={handleSubmit} className="space-y-4" noValidate>
             <div>
@@ -168,9 +137,13 @@ export default function RegisterPage() {
                 autoComplete="email"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                placeholder="nama@email.com"
+                placeholder="nama-uji@example.com"
+                aria-describedby="register-email-hint"
                 className="mt-1.5 w-full rounded-lg border border-[#C8D4CE] bg-[#FFFFFF] px-3 py-2.5 text-sm text-[#172B25] placeholder:text-[#718078]"
               />
+              <p id="register-email-hint" className="mt-1 text-xs text-[#52645D]">
+                Alamat contoh boleh dipakai. Gunakan alamat yang sama saat masuk.
+              </p>
             </div>
 
             <div>
