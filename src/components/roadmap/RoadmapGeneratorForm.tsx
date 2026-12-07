@@ -5,15 +5,12 @@ import { useRouter } from "next/navigation";
 import { Sparkles, CheckCircle2 } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { AlertBanner } from "@/components/ui/AlertBanner";
-import { Badge } from "@/components/ui/Badge";
 import type { BusinessProfile, BusinessStage } from "@/types/database";
 
 interface RoadmapGeneratorFormProps {
-  initialProfile?: BusinessProfile | null;
+  initialProfile?: Partial<BusinessProfile> | null;
   mode: "onboarding" | "generate_roadmap";
-  remainingQuota?: number;
-  dailyLimit?: number;
-  planName?: string;
+  isRevision?: boolean;
 }
 
 const INDUSTRY_OPTIONS = [
@@ -69,9 +66,7 @@ const STAGE_CARDS: {
 export function RoadmapGeneratorForm({
   initialProfile,
   mode,
-  remainingQuota = 2,
-  dailyLimit = 2,
-  planName = "Rintis Starter",
+  isRevision = false,
 }: RoadmapGeneratorFormProps) {
   const router = useRouter();
   const [step, setStep] = useState<1 | 2 | 3>(1);
@@ -200,7 +195,7 @@ export function RoadmapGeneratorForm({
       const res = await fetch("/api/roadmaps/generate", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload),
+        body: JSON.stringify({ ...payload, is_revision: isRevision }),
       });
       const data = await res.json();
 
@@ -276,14 +271,6 @@ export function RoadmapGeneratorForm({
             })}
           </div>
 
-          {mode === "generate_roadmap" && (
-            <Badge
-              variant={remainingQuota > 0 ? "primary" : "warning"}
-              className="self-start sm:self-auto"
-            >
-              Sisa Kuota Hari Ini: {remainingQuota}/{dailyLimit} ({planName})
-            </Badge>
-          )}
         </div>
       </div>
 
@@ -303,13 +290,13 @@ export function RoadmapGeneratorForm({
           <div className="flex items-center gap-3">
             <span className="h-5 w-5 animate-spin rounded-full border-2 border-[#1B8366] border-t-transparent" />
             <h3 className="font-heading text-base font-bold text-[#172B25]">
-              AI Rintis sedang menyusun 12 analisis strategis & tahapan tugas...
+              Tim AI Rintis sedang menyusun analisis & tahapan usaha...
             </h3>
           </div>
           <p className="text-xs sm:text-sm text-[#52645D]">
-            Proses ini memakan waktu sekitar 10–25 detik karena AI memvalidasi
-            struktur tahapan, estimasi alokasi modal, dan indikator keberhasilan
-            tiap tugas untuk usaha{" "}
+            Koordinator memilih spesialis sesuai kebutuhan usaha Anda dan
+            peninjau memeriksa roadmap. Proses dapat memakan waktu hingga
+            2 menit untuk usaha{" "}
             <strong className="font-semibold text-[#172B25]">
               {businessName}
             </strong>
@@ -378,6 +365,7 @@ export function RoadmapGeneratorForm({
                   id="business-name"
                   type="text"
                   value={businessName}
+                  readOnly={isRevision}
                   onChange={(e) => setBusinessName(e.target.value)}
                   placeholder="Contoh: Kopi Rintis Literan / Jasa Cuci Sepatu Bersih"
                   className="mt-1.5 w-full rounded-lg border border-[#C8D4CE] bg-[#FFFFFF] px-3 py-2.5 text-sm text-[#172B25] placeholder:text-[#718078]"

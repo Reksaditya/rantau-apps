@@ -12,7 +12,7 @@ import {
 import { Badge } from "@/components/ui/Badge";
 import { EmptyState } from "@/components/ui/AlertBanner";
 import type { ForumCategory, ForumPost, PlanTier } from "@/types/database";
-import { PLAN_ENTITLEMENTS } from "@/lib/subscription/entitlements";
+import { PLAN_ENTITLEMENTS } from "@/lib/subscription/plans";
 
 interface ForumFeedClientProps {
   categories: ForumCategory[];

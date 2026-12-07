@@ -2,29 +2,22 @@
 
 import React, { useState } from "react";
 import { useRouter } from "next/navigation";
-import { CheckCircle2, Info } from "lucide-react";
+import { CheckCircle2 } from "lucide-react";
+import { VerticalQuota } from "@/components/ui/VerticalQuota";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { AlertBanner } from "@/components/ui/AlertBanner";
-import { PLAN_ENTITLEMENTS } from "@/lib/subscription/entitlements";
+import { PLAN_ENTITLEMENTS } from "@/lib/subscription/plans";
 import type { PlanTier } from "@/types/database";
 
 interface SubscriptionManagerClientProps {
   currentPlanTier: PlanTier;
-  usageDate: string;
-  roadmapUsed: number;
-  roadmapLimit: number;
-  assistantUsed: number;
-  assistantLimit: number;
+  hasRoadmap: boolean;
 }
 
 export function SubscriptionManagerClient({
   currentPlanTier,
-  usageDate,
-  roadmapUsed,
-  roadmapLimit,
-  assistantUsed,
-  assistantLimit,
+  hasRoadmap,
 }: SubscriptionManagerClientProps) {
   const router = useRouter();
   const [activeTier, setActiveTier] = useState<PlanTier>(currentPlanTier);
@@ -69,15 +62,6 @@ export function SubscriptionManagerClient({
     }
   }
 
-  const roadmapPercent =
-    roadmapLimit > 0
-      ? Math.min(100, Math.round((roadmapUsed / roadmapLimit) * 100))
-      : 0;
-  const assistantPercent =
-    assistantLimit > 0
-      ? Math.min(100, Math.round((assistantUsed / assistantLimit) * 100))
-      : 0;
-
   return (
     <div className="space-y-8">
       {errorMsg && <AlertBanner variant="error" message={errorMsg} />}
@@ -98,75 +82,9 @@ export function SubscriptionManagerClient({
             </div>
           </div>
 
-          <span className="text-xs text-[#718078]">
-            Periode Kuota Harian: {usageDate} (Reset 00:00 WIB)
-          </span>
         </div>
-
-        {/* Bar Pemakaian Kuota Harian */}
-        <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
-          <div className="rounded-xl border border-[#E1E8E4] bg-[#F8FAF9] p-4 space-y-2.5">
-            <div className="flex items-center justify-between text-sm">
-              <span className="font-semibold text-[#172B25]">
-                Pemakaian Generate Roadmap Hari Ini
-              </span>
-              <span className="font-bold text-[#1B8366]">
-                {roadmapUsed} / {roadmapLimit}x
-              </span>
-            </div>
-            <div className="h-2.5 w-full overflow-hidden rounded-full bg-[#E8F4F0]">
-              <div
-                className="h-full rounded-full bg-[#1B8366]"
-                style={{ width: `${roadmapPercent}%` }}
-              />
-            </div>
-            <p className="text-xs text-[#718078]">
-              Sisa kuota hari ini: {Math.max(0, roadmapLimit - roadmapUsed)}x
-              pembuatan roadmap baru.
-            </p>
-          </div>
-
-          <div className="rounded-xl border border-[#E1E8E4] bg-[#F8FAF9] p-4 space-y-2.5">
-            <div className="flex items-center justify-between text-sm">
-              <span className="font-semibold text-[#172B25]">
-                Pemakaian Pesan AI Assistant Hari Ini
-              </span>
-              <span className="font-bold text-[#1B8366]">
-                {assistantUsed} / {assistantLimit} pesan
-              </span>
-            </div>
-            <div className="h-2.5 w-full overflow-hidden rounded-full bg-[#E8F4F0]">
-              <div
-                className="h-full rounded-full bg-[#1B8366]"
-                style={{ width: `${assistantPercent}%` }}
-              />
-            </div>
-            <p className="text-xs text-[#718078]">
-              {assistantLimit > 0
-                ? `Sisa kuota hari ini: ${Math.max(
-                    0,
-                    assistantLimit - assistantUsed
-                  )} pesan.`
-                : "Tidak tersedia pada paket Rintis Starter."}
-            </p>
-          </div>
-        </div>
-
-        {/* Keterangan Jujur Simulasi Pembayaran MVP */}
-        <div className="rounded-xl border border-[#B7DCCF] bg-[#E8F4F0] p-4 flex items-start gap-3 text-xs sm:text-sm text-[#172B25]">
-          <Info className="h-5 w-5 text-[#1B8366] shrink-0 mt-0.5" />
-          <div>
-            <p className="font-semibold text-[#1B8366]">
-              Mekanisme Simulasi Paket MVP (Tanpa Pembayaran Online)
-            </p>
-            <p className="mt-0.5 text-[#52645D]">
-              Pada tahap MVP ini, integrasi payment gateway otomatis belum
-              diaktifkan. Anda dapat langsung memilih paket di bawah ini untuk
-              memperbarui status langganan di database server dan menguji
-              perbedaan hak akses (entitlement) serta batas kuota harian.
-            </p>
-          </div>
-        </div>
+        <VerticalQuota label="Slot roadmap" used={Number(hasRoadmap)} limit={1}
+          description={hasRoadmap ? "Roadmap sudah tersedia di akun Anda." : "Anda bisa membuat roadmap pertama."} />
       </section>
 
       {/* Kartu Pilihan Paket — Paket yang sedang aktif berubah menjadi hijau (#1B8366) dengan teks putih (#FFFFFF) */}
@@ -275,7 +193,7 @@ export function SubscriptionManagerClient({
                     onClick={() => handleSwitchPlan(plan.tier)}
                     className="w-full"
                   >
-                    {`Aktifkan ${plan.name} (MVP)`}
+                    {`Aktifkan ${plan.name}`}
                   </Button>
                 )}
               </div>

@@ -5,6 +5,7 @@ import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { getPublicEnv } from "@/lib/env";
 import { getUserPlanTier } from "@/lib/subscription/entitlements";
 import { AlertBanner } from "@/components/ui/AlertBanner";
+import { getAppSession } from "@/lib/supabase/app-session";
 
 export default async function AuthenticatedDashboardLayout({
   children,
@@ -33,14 +34,12 @@ export default async function AuthenticatedDashboardLayout({
   }
 
   const supabase = await createServerSupabaseClient();
-  const {
-    data: { user },
-    error,
-  } = await supabase.auth.getUser();
-
-  if (error || !user) {
-    redirect("/login");
+  const session = await getAppSession(supabase);
+  if (session.status === "unavailable") throw new Error("Status sesi tidak dapat diperiksa.");
+  if (session.status !== "active") {
+    redirect(session.status === "expired" ? "/login?reason=session-expired" : "/login");
   }
+  const { data: { user }, remainingMs } = session;
 
   const { data: profile } = await supabase
     .from("profiles")
@@ -62,6 +61,7 @@ export default async function AuthenticatedDashboardLayout({
       userFullName={userFullName}
       userEmail={userEmail}
       planTier={planTier}
+      sessionRemainingMs={remainingMs}
     >
       {children}
     </DashboardShell>

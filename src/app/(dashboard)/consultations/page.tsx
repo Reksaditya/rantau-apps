@@ -64,6 +64,8 @@ export default async function ConsultationsListPage() {
         </Link>
       </div>
 
+      <Link href="/mentors/group" className="inline-block text-sm font-semibold text-primary-hover hover:underline">Lihat sesi mentor grup</Link>
+
       {bookings.length === 0 ? (
         <EmptyState
           title="Belum Ada Jadwal Konsultasi Mentor"

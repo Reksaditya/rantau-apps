@@ -1,6 +1,6 @@
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { getPublicEnv } from "@/lib/env";
-import { getDailyUsageSummary } from "@/lib/subscription/entitlements";
+import { getUserPlanTier } from "@/lib/subscription/entitlements";
 import { AssistantWorkspace } from "@/components/assistant/AssistantWorkspace";
 import type { AIConversation, AIMessage, Roadmap } from "@/types/database";
 
@@ -16,8 +16,6 @@ export default async function AssistantPage({
     return (
       <AssistantWorkspace
         planTier="starter"
-        remainingQuota={0}
-        dailyLimit={0}
         conversations={[]}
         activeConversation={null}
         initialMessages={[]}
@@ -36,8 +34,8 @@ export default async function AssistantPage({
     return null;
   }
 
-  const [usageSummary, convsRes, roadmapsRes] = await Promise.all([
-    getDailyUsageSummary(supabase, user.id),
+  const [planTier, convsRes, roadmapsRes] = await Promise.all([
+    getUserPlanTier(supabase, user.id),
     supabase
       .from("ai_conversations")
       .select("*")
@@ -84,9 +82,7 @@ export default async function AssistantPage({
       </div>
 
       <AssistantWorkspace
-        planTier={usageSummary.planTier}
-        remainingQuota={usageSummary.assistant.remaining}
-        dailyLimit={usageSummary.assistant.limit}
+        planTier={planTier}
         conversations={conversations}
         activeConversation={activeConversation}
         initialMessages={initialMessages}

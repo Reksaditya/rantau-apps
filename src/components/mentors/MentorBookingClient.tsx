@@ -8,7 +8,7 @@ import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { AlertBanner } from "@/components/ui/AlertBanner";
 import type { Mentor, MentorAvailability, PlanTier } from "@/types/database";
-import { PLAN_ENTITLEMENTS } from "@/lib/subscription/entitlements";
+import { PLAN_ENTITLEMENTS } from "@/lib/subscription/plans";
 
 interface MentorBookingClientProps {
   mentor: Mentor;
@@ -224,7 +224,7 @@ export function MentorBookingClient({
               </span>
               <div>
                 <h3 className="font-heading text-base font-bold text-[#172B25]">
-                  Pemesanan Sesi Mentor Tersedia untuk Paket Rintis Max
+                  Add-on 1-on-1 tersedia untuk Rintis Max
                 </h3>
                 <p className="mt-0.5 text-xs sm:text-sm text-[#52645D]">
                   Paket aktif Anda saat ini adalah{" "}
@@ -291,7 +291,7 @@ export function MentorBookingClient({
                 isLoading={booking}
                 disabled={!selectedSlotId}
               >
-                Konfirmasi Jadwal Konsultasi
+                Pesan Add-on 1-on-1
               </Button>
             </div>
           </form>

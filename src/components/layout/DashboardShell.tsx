@@ -1,10 +1,9 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
-  Compass,
   LayoutDashboard,
   Map,
   Sparkles,
@@ -20,12 +19,14 @@ import {
 } from "lucide-react";
 import { createBrowserSupabaseClient } from "@/lib/supabase/client";
 import type { PlanTier } from "@/types/database";
-import { PLAN_ENTITLEMENTS } from "@/lib/subscription/entitlements";
+import { PLAN_ENTITLEMENTS } from "@/lib/subscription/plans";
+import { BrandLogo } from "@/components/ui/BrandLogo";
 
 interface DashboardShellProps {
   userFullName: string;
   userEmail: string;
   planTier: PlanTier;
+  sessionRemainingMs?: number;
   children: React.ReactNode;
 }
 
@@ -100,12 +101,26 @@ export function DashboardShell({
   userFullName,
   userEmail,
   planTier,
+  sessionRemainingMs,
   children,
 }: DashboardShellProps) {
   const pathname = usePathname();
   const router = useRouter();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [loggingOut, setLoggingOut] = useState(false);
+
+  useEffect(() => {
+    if (sessionRemainingMs === undefined) return;
+
+    const timeout = window.setTimeout(() => {
+      const login = new URL("/login", window.location.origin);
+      login.searchParams.set("reason", "session-expired");
+      login.searchParams.set("redirectTo", window.location.pathname + window.location.search);
+      window.location.replace(login);
+    }, sessionRemainingMs);
+
+    return () => window.clearTimeout(timeout);
+  }, [sessionRemainingMs]);
 
   const entitlement = PLAN_ENTITLEMENTS[planTier];
   const initials =
@@ -165,14 +180,9 @@ export function DashboardShell({
   return (
     <div className="min-h-screen flex flex-col lg:flex-row bg-[#F8FAF9]">
       {/* Mobile Topbar */}
-      <header className="sticky top-0 z-30 flex h-16 items-center justify-between border-b border-[#E1E8E4] bg-[#FFFFFF] px-4 lg:hidden">
-        <Link href="/dashboard" className="flex items-center gap-2.5">
-          <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#1B8366] text-[#FFFFFF]">
-            <Compass className="h-4 w-4" />
-          </span>
-          <span className="font-heading text-base font-bold text-[#172B25]">
-            Rintis
-          </span>
+      <header className="sticky top-0 z-30 flex h-16 items-center justify-between border-b border-[#E1E8E4] bg-[#FFFFFF] px-4 py-2.5 lg:hidden">
+        <Link href="/dashboard" className="flex min-h-11 items-center rounded-lg">
+          <BrandLogo preload className="w-[88px]" sizes="88px" />
         </Link>
 
         <div className="flex items-center gap-2">
@@ -206,17 +216,7 @@ export function DashboardShell({
                   onClick={() => setMobileMenuOpen(false)}
                   className="flex items-center gap-2.5"
                 >
-                  <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#1B8366] text-[#FFFFFF]">
-                    <Compass className="h-4 w-4" />
-                  </span>
-                  <div>
-                    <span className="block font-heading text-base font-bold leading-none text-[#172B25]">
-                      Rintis
-                    </span>
-                    <span className="text-[11px] text-[#718078]">
-                      Temukan arah, bangun usahamu
-                    </span>
-                  </div>
+                  <BrandLogo className="w-44" />
                 </Link>
                 <button
                   type="button"
@@ -270,17 +270,7 @@ export function DashboardShell({
       <aside className="hidden lg:flex lg:w-[260px] lg:shrink-0 lg:flex-col lg:justify-between border-r border-[#E1E8E4] bg-[#FFFFFF] p-5 sticky top-0 h-screen">
         <div>
           <Link href="/dashboard" className="flex items-center gap-3 px-2">
-            <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-[#1B8366] text-[#FFFFFF]">
-              <Compass className="h-5 w-5" />
-            </span>
-            <div>
-              <span className="block font-heading text-lg font-bold leading-none text-[#172B25]">
-                Rintis
-              </span>
-              <span className="text-[11px] font-medium text-[#718078]">
-                Temukan arah, bangun usahamu
-              </span>
-            </div>
+            <BrandLogo preload className="w-52" />
           </Link>
 
           <nav aria-label="Menu kerja utama" className="mt-8 space-y-1">

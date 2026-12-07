@@ -20,12 +20,10 @@ import type {
   PlanTier,
   Roadmap,
 } from "@/types/database";
-import { PLAN_ENTITLEMENTS } from "@/lib/subscription/entitlements";
+import { PLAN_ENTITLEMENTS } from "@/lib/subscription/plans";
 
 interface AssistantWorkspaceProps {
   planTier: PlanTier;
-  remainingQuota: number;
-  dailyLimit: number;
   conversations: AIConversation[];
   activeConversation: AIConversation | null;
   initialMessages: AIMessage[];
@@ -42,8 +40,6 @@ const STARTER_PROMPTS = [
 
 export function AssistantWorkspace({
   planTier,
-  remainingQuota: initialRemainingQuota,
-  dailyLimit,
   conversations,
   activeConversation,
   initialMessages,
@@ -64,7 +60,6 @@ export function AssistantWorkspace({
   const [lastFailedPrompt, setLastFailedPrompt] = useState<string | null>(null);
   const [sending, setSending] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
-  const [remainingQuota, setRemainingQuota] = useState(initialRemainingQuota);
 
   if (!entitlement.canAccessAssistant) {
     return (
@@ -84,8 +79,7 @@ export function AssistantWorkspace({
         <p className="max-w-2xl text-sm sm:text-base text-[#52645D]">
           AI Business Assistant terhubung langsung dengan dokumen Roadmap Bisnis
           Anda. Tanyakan strategi harga, ide promosi harian, perhitungan HPP,
-          maupun diagnosis operasional kapan saja dengan kuota hingga 100 pesan
-          per hari.
+          maupun diagnosis operasional berdasarkan roadmap Anda.
         </p>
 
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 max-w-2xl text-sm text-[#172B25]">
@@ -93,13 +87,13 @@ export function AssistantWorkspace({
             <strong className="block font-semibold text-[#1B8366]">
               Rintis Growth
             </strong>
-            <span>30 pesan kontekstual per hari + 12 komponen roadmap</span>
+            <span>Asisten AI dan 12 komponen roadmap</span>
           </div>
           <div className="rounded-lg border border-[#B7DCCF] bg-[#FFFFFF] p-3.5">
             <strong className="block font-semibold text-[#1B8366]">
               Rintis Max
             </strong>
-            <span>100 pesan per hari + Booking Konsultasi Mentor 1-on-1</span>
+            <span>Asisten AI, sesi mentor grup, dan review tugas</span>
           </div>
         </div>
 
@@ -157,9 +151,6 @@ export function AssistantWorkspace({
           }`
         );
       }
-      if (data.quota?.remaining !== undefined) {
-        setRemainingQuota(data.quota.remaining);
-      }
 
       setInputText("");
       setSending(false);
@@ -199,32 +190,6 @@ export function AssistantWorkspace({
               <Plus className="h-3.5 w-3.5" />
               <span>Percakapan Baru</span>
             </Link>
-          </div>
-
-          <div className="rounded-lg border border-[#E1E8E4] bg-[#F8FAF9] p-3 space-y-1.5">
-            <div className="flex items-center justify-between text-xs">
-              <span className="font-medium text-[#52645D]">
-                Sisa Kuota Pesan Hari Ini
-              </span>
-              <span className="font-bold text-[#1B8366]">
-                {remainingQuota} / {dailyLimit}
-              </span>
-            </div>
-            <div className="h-1.5 w-full overflow-hidden rounded-full bg-[#E8F4F0]">
-              <div
-                className="h-full rounded-full bg-[#1B8366]"
-                style={{
-                  width: `${
-                    dailyLimit > 0
-                      ? Math.min(
-                          100,
-                          Math.round((remainingQuota / dailyLimit) * 100)
-                        )
-                      : 0
-                  }%`,
-                }}
-              />
-            </div>
           </div>
 
           {conversations.length === 0 ? (

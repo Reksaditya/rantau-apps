@@ -1,51 +1,20 @@
-"use client";
-
-import React, { useState } from "react";
 import Link from "next/link";
-import {
-  Lock,
-  Sparkles,
-  AlertTriangle,
-  CheckCircle2,
-  Clock,
-  Target,
-} from "lucide-react";
+import { Sparkles, Info, Target } from "lucide-react";
 import { Badge } from "@/components/ui/Badge";
-import { AlertBanner } from "@/components/ui/AlertBanner";
-import type {
-  PlanTier,
-  Roadmap,
-  RoadmapStage,
-  RoadmapTask,
-  TaskPriority,
-  TaskStatus,
-} from "@/types/database";
-import { PLAN_ENTITLEMENTS } from "@/lib/subscription/entitlements";
+import { RoadmapStageGraph, type StageNode } from "@/components/roadmap/RoadmapStageGraph";
+import { TASK_STATUS } from "@/lib/roadmap/presentation";
+import { getTaskProgressPercentage, READINESS_DOWNLOAD_MIN_PERCENTAGE } from "@/lib/roadmap/progress";
+import type { PlanTier, Roadmap, RoadmapTask } from "@/types/database";
 
 interface RoadmapDetailViewProps {
   roadmap: Roadmap;
-  stages: RoadmapStage[];
-  initialTasks: RoadmapTask[];
+  stages: StageNode[];
+  priorityTasks: Pick<RoadmapTask, "id" | "title" | "status" | "task_order">[];
+  completedCount: number;
+  totalCount: number;
   planTier: PlanTier;
+  initialStageId?: string;
 }
-
-const PRIORITY_BADGE_MAP: Record<
-  TaskPriority,
-  { label: string; variant: "info" | "warning" | "error" }
-> = {
-  low: { label: "Prioritas Rendah", variant: "info" },
-  medium: { label: "Prioritas Sedang", variant: "warning" },
-  high: { label: "Prioritas Tinggi", variant: "error" },
-};
-
-const STATUS_BADGE_MAP: Record<
-  TaskStatus,
-  { label: string; variant: "neutral" | "in_progress" | "completed" }
-> = {
-  not_started: { label: "Belum Dimulai", variant: "neutral" },
-  in_progress: { label: "Sedang Dikerjakan", variant: "in_progress" },
-  completed: { label: "Selesai", variant: "completed" },
-};
 
 const STAGE_LABELS: Record<string, string> = {
   not_started: "Belum Dimulai",
@@ -56,56 +25,15 @@ const STAGE_LABELS: Record<string, string> = {
 export function RoadmapDetailView({
   roadmap,
   stages,
-  initialTasks,
+  priorityTasks,
+  completedCount,
+  totalCount,
   planTier,
+  initialStageId,
 }: RoadmapDetailViewProps) {
-  const [tasks, setTasks] = useState<RoadmapTask[]>(initialTasks);
-  const [progressPercentage, setProgressPercentage] = useState(
-    roadmap.progress_percentage
-  );
-  const [updatingTaskId, setUpdatingTaskId] = useState<string | null>(null);
-  const [toastMessage, setToastMessage] = useState<string | null>(null);
-  const [errorMessage, setErrorMessage] = useState<string | null>(null);
-
-  const entitlement = PLAN_ENTITLEMENTS[planTier];
-  const maxUnlockedStages = entitlement.maxUnlockedStages;
+  const progressPercentage = getTaskProgressPercentage(completedCount, totalCount);
+  const canDownloadReadiness = progressPercentage >= READINESS_DOWNLOAD_MIN_PERCENTAGE;
   const isStarterLimited = planTier === "starter";
-
-  const completedCount = tasks.filter((t) => t.status === "completed").length;
-  const totalCount = tasks.length;
-
-  async function handleStatusChange(taskId: string, newStatus: TaskStatus) {
-    try {
-      setUpdatingTaskId(taskId);
-      setErrorMessage(null);
-      setToastMessage(null);
-
-      const res = await fetch(`/api/roadmaps/tasks/${taskId}`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ status: newStatus }),
-      });
-
-      const data = await res.json();
-      if (!res.ok) {
-        setErrorMessage(data.error || "Gagal memperbarui status tugas.");
-        setUpdatingTaskId(null);
-        return;
-      }
-
-      setTasks((prev) =>
-        prev.map((t) => (t.id === taskId ? { ...t, status: newStatus } : t))
-      );
-      setProgressPercentage(data.progressPercentage);
-      setToastMessage(
-        "Status tugas berhasil diperbarui dan progres tersimpan di database."
-      );
-      setUpdatingTaskId(null);
-    } catch {
-      setErrorMessage("Terjadi kendala jaringan saat menyimpan status tugas.");
-      setUpdatingTaskId(null);
-    }
-  }
 
   const strategicSections = [
     {
@@ -118,13 +46,13 @@ export function RoadmapDetailView({
       num: "02",
       title: "Analisis Masalah & Peluang Pasar",
       content: roadmap.problem_opportunity_analysis,
-      unlockedOnStarter: true,
+      unlockedOnStarter: !isStarterLimited,
     },
     {
       num: "03",
       title: "Target Pasar & Karakteristik Pelanggan",
       content: roadmap.target_market_analysis,
-      unlockedOnStarter: true,
+      unlockedOnStarter: !isStarterLimited,
     },
     {
       num: "04",
@@ -133,7 +61,7 @@ export function RoadmapDetailView({
           ? "Evaluasi & Diagnosis Bisnis Berjalan"
           : "Strategi Validasi Ide Awal",
       content: roadmap.validation_or_evaluation,
-      unlockedOnStarter: true,
+      unlockedOnStarter: !isStarterLimited,
     },
     {
       num: "05",
@@ -169,37 +97,12 @@ export function RoadmapDetailView({
 
   return (
     <div className="space-y-8">
-      {/* Toast / Confirmation Banner */}
-      {toastMessage && (
-        <div className="rounded-xl border border-[#18794E] bg-[#E8F5EC] px-4 py-3 text-sm font-medium text-[#18794E] flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <CheckCircle2 className="h-4 w-4 shrink-0" />
-            <span>{toastMessage}</span>
-          </div>
-          <button
-            type="button"
-            onClick={() => setToastMessage(null)}
-            className="text-xs font-semibold underline cursor-pointer"
-          >
-            Tutup
-          </button>
-        </div>
-      )}
-
-      {errorMessage && (
-        <AlertBanner
-          variant="error"
-          message={errorMessage}
-          onRetry={() => setErrorMessage(null)}
-        />
-      )}
-
       {/* Header Dokumen Roadmap */}
       <section className="rounded-xl border border-[#E1E8E4] bg-[#FFFFFF] p-6 space-y-5">
         <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
           <div className="space-y-2">
             <div className="flex flex-wrap items-center gap-2">
-              <Badge variant="primary">Versi {roadmap.version}</Badge>
+              {!isStarterLimited && <Badge variant="primary">Versi {roadmap.version}</Badge>}
               <Badge variant="neutral">
                 {STAGE_LABELS[roadmap.business_stage] ?? roadmap.business_stage}
               </Badge>
@@ -214,7 +117,7 @@ export function RoadmapDetailView({
             </p>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+          {!isStarterLimited && <div className="flex flex-wrap items-center gap-2.5 shrink-0">
             <Link
               href={`/assistant?roadmapId=${roadmap.id}`}
               className="inline-flex items-center gap-2 rounded-lg bg-[#E8F4F0] border border-[#B7DCCF] px-3.5 py-2 text-xs sm:text-sm font-medium text-[#1B8366] hover:bg-[#B7DCCF]"
@@ -223,13 +126,35 @@ export function RoadmapDetailView({
               <span>Tanya AI tentang Roadmap Ini</span>
             </Link>
             <Link
-              href="/roadmaps/new"
+              href="/roadmaps/new?versi=baru"
               className="inline-flex items-center gap-2 rounded-lg border border-[#C8D4CE] bg-[#FFFFFF] px-3.5 py-2 text-xs sm:text-sm font-medium text-[#172B25] hover:bg-[#F8FAF9]"
             >
               Buat Versi Baru
             </Link>
-          </div>
+          </div>}
         </div>
+        {!isStarterLimited && (
+          <div className="flex flex-wrap gap-x-5 gap-y-2 border-t border-border-base pt-4 text-sm font-semibold text-primary-hover">
+            <a className="hover:underline" href={'/api/roadmaps/' + roadmap.id + '/export?jenis=roadmap'}>Ekspor roadmap</a>
+            {canDownloadReadiness ? (
+              <>
+                <a className="hover:underline" href={'/api/roadmaps/' + roadmap.id + '/export?jenis=kesiapan'}>
+                  Unduh laporan kesiapan {planTier === "max" ? "lengkap" : "ringkas"} (PDF)
+                </a>
+                {planTier === "max" && (
+                  <a className="hover:underline" href={'/api/roadmaps/' + roadmap.id + '/export?jenis=pitch'}>
+                    Unduh kerangka slide pitch deck
+                  </a>
+                )}
+              </>
+            ) : (
+              <p className="basis-full font-normal text-text-secondary">
+                Selesaikan minimal {READINESS_DOWNLOAD_MIN_PERCENTAGE}% tugas untuk mengunduh
+                {planTier === "max" ? " laporan kesiapan dan kerangka slide pitch deck." : " laporan kesiapan (PDF)."}
+              </p>
+            )}
+          </div>
+        )}
 
         {/* Main Progress Bar */}
         <div className="rounded-xl border border-[#E1E8E4] bg-[#F8FAF9] p-4 space-y-2">
@@ -249,8 +174,8 @@ export function RoadmapDetailView({
         </div>
 
         {/* Disclaimer Banner per PRD FR-03 & DESIGN.md Section 6.2 */}
-        <div className="rounded-xl border border-[#9A6700]/30 bg-[#FFF4D6] p-4 text-xs sm:text-sm text-[#9A6700] flex items-start gap-3">
-          <AlertTriangle className="h-5 w-5 shrink-0 mt-0.5" />
+        <div className="rounded-xl border border-[#E1E8E4] p-4 text-xs sm:text-sm text-[#52645D] flex items-start gap-3">
+          <Info className="h-5 w-5 shrink-0 mt-0.5" />
           <div>
             <p className="font-semibold">Catatan & Disclaimer Estimasi AI</p>
             <p className="mt-0.5 leading-[1.5]">{roadmap.disclaimer_note}</p>
@@ -259,7 +184,7 @@ export function RoadmapDetailView({
       </section>
 
       {/* Komponen 12: Prioritas Tindakan Selanjutnya */}
-      <section className="rounded-xl border border-[#B7DCCF] bg-[#E8F4F0]/60 p-6 space-y-3">
+      {!isStarterLimited && <section className="rounded-xl border border-[#B7DCCF] bg-[#E8F4F0]/60 p-6 space-y-3">
         <div className="flex items-center gap-2">
           <Target className="h-5 w-5 text-[#1B8366]" />
           <h2 className="font-heading text-lg font-bold text-[#172B25]">
@@ -267,266 +192,60 @@ export function RoadmapDetailView({
           </h2>
         </div>
         <ul className="grid grid-cols-1 gap-2.5 md:grid-cols-3">
-          {(roadmap.next_priority_actions ?? []).map((action, index) => (
-            <li
-              key={index}
-              className="rounded-lg border border-[#B7DCCF] bg-[#FFFFFF] p-3.5 text-sm text-[#172B25] flex items-start gap-2.5"
-            >
-              <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[#1B8366] text-[11px] font-bold text-[#FFFFFF] mt-0.5">
-                {index + 1}
-              </span>
-              <span>{action}</span>
-            </li>
-          ))}
-        </ul>
-      </section>
-
-      {/* Komponen 10: Timeline Implementasi & Manajemen Task (Vertical Stepper) */}
-      <section className="space-y-4">
-        <div>
-          <h2 className="font-heading text-xl sm:text-2xl font-bold text-[#172B25]">
-            Timeline Implementasi & Daftar Tugas (Komponen #10)
-          </h2>
-          <p className="mt-1 text-sm text-[#52645D]">
-            Ubah status setiap tugas seiring berjalannya eksekusi usaha Anda.
-            Persentase progres akan dihitung otomatis di server.
-          </p>
-        </div>
-
-        <div className="space-y-6">
-          {stages.map((stage) => {
-            const isLocked = stage.stage_order > maxUnlockedStages;
-            const stageTasks = tasks.filter((t) => t.stage_id === stage.id);
-
-            if (isLocked) {
-              return (
-                <div
-                  key={stage.id}
-                  className="rounded-xl border border-[#B7DCCF] bg-[#E8F4F0] p-6 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between"
-                >
-                  <div className="flex items-start gap-3.5">
-                    <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#1B8366] text-xs font-bold text-[#FFFFFF]">
-                      <Lock className="h-4 w-4" />
-                    </span>
-                    <div>
-                      <div className="flex items-center gap-2">
-                        <h3 className="font-heading text-lg font-bold text-[#172B25]">
-                          Tahap {stage.stage_order}: {stage.title}
-                        </h3>
-                        <Badge variant="primary">Terkunci di Starter</Badge>
-                      </div>
-                      <p className="mt-1 text-sm text-[#52645D]">
-                        Paket Rintis Starter menampilkan 3 tahap awal secara
-                        penuh. Tingkatkan ke paket Rintis Growth atau Max untuk
-                        membuka rincian tugas pada Tahap {stage.stage_order}{" "}
-                        beserta seluruh analisis mendalam.
-                      </p>
-                    </div>
-                  </div>
-
-                  <Link
-                    href="/settings/subscription"
-                    className="inline-flex items-center justify-center rounded-lg bg-[#1B8366] px-4 py-2.5 text-sm font-medium text-[#FFFFFF] hover:bg-[#166B53] shrink-0 self-start sm:self-center"
-                  >
-                    Upgrade Paket
-                  </Link>
-                </div>
-              );
-            }
-
+          {(roadmap.next_priority_actions ?? []).map((action, index) => {
+            const task = priorityTasks.find(
+              (task) => task.task_order === index + 1 && task.title === action
+            );
             return (
-              <div
-                key={stage.id}
-                className="rounded-xl border border-[#E1E8E4] bg-[#FFFFFF] p-6 space-y-5"
+              <li
+                key={index}
+                className="rounded-lg border border-[#B7DCCF] bg-[#FFFFFF] p-3.5 text-sm text-[#172B25] flex items-start gap-2.5"
               >
-                <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between border-b border-[#E1E8E4] pb-4">
-                  <div className="flex items-start gap-3.5">
-                    <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#1B8366] text-sm font-bold text-[#FFFFFF]">
-                      {stage.stage_order}
-                    </span>
-                    <div>
-                      <h3 className="font-heading text-lg font-bold text-[#172B25]">
-                        Tahap {stage.stage_order}: {stage.title}
-                      </h3>
-                      <p className="text-xs sm:text-sm font-medium text-[#1B8366]">
-                        Tujuan: {stage.goal}
-                      </p>
-                      <p className="mt-1 text-sm text-[#52645D]">
-                        {stage.description}
-                      </p>
-                    </div>
+                <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[#1B8366] text-[11px] font-bold text-[#FFFFFF] mt-0.5">
+                  {index + 1}
+                </span>
+                {task ? (
+                  <div className="space-y-1">
+                    <Link
+                      href={`/roadmaps/${roadmap.id}/tasks/${task.id}`}
+                      className="font-medium underline decoration-[#B7DCCF] underline-offset-4 hover:text-[#166B53] focus-visible:outline-2 focus-visible:outline-[#1B8366]"
+                    >
+                      {action}
+                    </Link>
+                    <p className="text-xs text-[#52645D]">
+                      {TASK_STATUS[task.status].label}
+                    </p>
                   </div>
-
-                  <Badge variant="neutral" className="self-start sm:self-auto">
-                    <Clock className="h-3.5 w-3.5" />
-                    <span>{stage.estimated_duration}</span>
-                  </Badge>
-                </div>
-
-                {/* Daftar Task di dalam Tahap */}
-                <div className="space-y-4">
-                  {stageTasks.map((task) => {
-                    const priorityMeta =
-                      PRIORITY_BADGE_MAP[task.priority] ??
-                      PRIORITY_BADGE_MAP.medium;
-                    const statusMeta =
-                      STATUS_BADGE_MAP[task.status] ??
-                      STATUS_BADGE_MAP.not_started;
-                    const isUpdating = updatingTaskId === task.id;
-
-                    return (
-                      <div
-                        key={task.id}
-                        className={`rounded-xl border p-4 transition-colors ${
-                          task.status === "completed"
-                            ? "border-[#B7DCCF] bg-[#E8F4F0]/35"
-                            : "border-[#E1E8E4] bg-[#F8FAF9]"
-                        }`}
-                      >
-                        <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
-                          <div className="space-y-2 flex-1">
-                            <div className="flex flex-wrap items-center gap-2">
-                              <Badge variant={statusMeta.variant}>
-                                {statusMeta.label}
-                              </Badge>
-                              <Badge
-                                variant={
-                                  priorityMeta.variant === "info"
-                                    ? "in_progress"
-                                    : priorityMeta.variant
-                                }
-                              >
-                                {priorityMeta.label}
-                              </Badge>
-                              <span className="text-xs font-medium text-[#718078]">
-                                Estimasi: {task.estimated_duration}
-                              </span>
-                            </div>
-
-                            <h4 className="font-heading text-base font-bold text-[#172B25]">
-                              {task.title}
-                            </h4>
-                            <p className="text-sm text-[#52645D]">
-                              {task.description}
-                            </p>
-
-                            <div className="grid grid-cols-1 gap-2 pt-2 sm:grid-cols-3 text-xs">
-                              <div className="rounded-lg border border-[#E1E8E4] bg-[#FFFFFF] p-2.5">
-                                <span className="block font-semibold text-[#172B25]">
-                                  Output yang Diharapkan:
-                                </span>
-                                <span className="text-[#52645D]">
-                                  {task.expected_output}
-                                </span>
-                              </div>
-                              <div className="rounded-lg border border-[#E1E8E4] bg-[#FFFFFF] p-2.5">
-                                <span className="block font-semibold text-[#172B25]">
-                                  Indikator Keberhasilan:
-                                </span>
-                                <span className="text-[#52645D]">
-                                  {task.success_indicator}
-                                </span>
-                              </div>
-                              <div className="rounded-lg border border-[#E1E8E4] bg-[#FFFFFF] p-2.5">
-                                <span className="block font-semibold text-[#172B25]">
-                                  Prasyarat / Dependensi:
-                                </span>
-                                <span className="text-[#52645D]">
-                                  {task.dependency}
-                                </span>
-                              </div>
-                            </div>
-                          </div>
-
-                          {/* Pemilih Status Tugas */}
-                          <div className="shrink-0 lg:w-48">
-                            <label
-                              htmlFor={`status-${task.id}`}
-                              className="block text-xs font-semibold text-[#52645D] mb-1"
-                            >
-                              Ubah Status Tugas
-                            </label>
-                            <select
-                              id={`status-${task.id}`}
-                              disabled={isUpdating}
-                              value={task.status}
-                              onChange={(e) =>
-                                handleStatusChange(
-                                  task.id,
-                                  e.target.value as TaskStatus
-                                )
-                              }
-                              className="w-full rounded-lg border border-[#C8D4CE] bg-[#FFFFFF] px-3 py-2 text-xs font-medium text-[#172B25] disabled:bg-[#EEF2F0] disabled:text-[#98A59E] cursor-pointer"
-                            >
-                              <option value="not_started">Belum Dimulai</option>
-                              <option value="in_progress">
-                                Sedang Dikerjakan
-                              </option>
-                              <option value="completed">Selesai</option>
-                            </select>
-                            {isUpdating && (
-                              <span className="mt-1 block text-[11px] text-[#1B8366]">
-                                Menyimpan ke server...
-                              </span>
-                            )}
-                          </div>
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
-              </div>
+                ) : (
+                  <span>{action}</span>
+                )}
+              </li>
             );
           })}
-        </div>
-      </section>
+        </ul>
+      </section>}
+
+      <RoadmapStageGraph
+        key={initialStageId ?? roadmap.id}
+        roadmapId={roadmap.id}
+        stages={stages}
+        initialStageId={initialStageId}
+      />
 
       {/* Komponen 1 s/d 9: Analisis Strategis (2 Kolom) */}
       <section id="analisis-strategis" className="space-y-4">
         <div>
           <h2 className="font-heading text-xl sm:text-2xl font-bold text-[#172B25]">
-            Dokumen Analisis Strategis Bisnis (Komponen #1 – #9)
+            {isStarterLimited ? "Ringkasan bisnis" : "Dokumen Analisis Strategis Bisnis"}
           </h2>
-          <p className="mt-1 text-sm text-[#52645D]">
+          {!isStarterLimited && <p className="mt-1 text-sm text-[#52645D]">
             Fondasi perencanaan pasar, nilai jual, model pendapatan, kebutuhan
             modal, pemasaran, dan operasional usaha.
-          </p>
+          </p>}
         </div>
 
         <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
-          {strategicSections.map((sec) => {
-            if (!sec.unlockedOnStarter) {
-              return (
-                <div
-                  key={sec.num}
-                  className="rounded-xl border border-[#B7DCCF] bg-[#E8F4F0] p-6 flex flex-col justify-between space-y-4"
-                >
-                  <div className="space-y-2">
-                    <div className="flex items-center justify-between">
-                      <span className="text-xs font-bold text-[#1B8366]">
-                        Komponen #{sec.num}
-                      </span>
-                      <Badge variant="primary">Paket Growth / Max</Badge>
-                    </div>
-                    <h3 className="font-heading text-lg font-bold text-[#172B25]">
-                      {sec.title}
-                    </h3>
-                    <p className="text-sm text-[#52645D]">
-                      Bagian analisis mendalam ini terkunci pada paket Rintis
-                      Starter. Beralih ke Rintis Growth atau Max untuk membaca
-                      seluruh 12 komponen strategis secara lengkap.
-                    </p>
-                  </div>
-                  <Link
-                    href="/settings/subscription"
-                    className="inline-flex items-center justify-center rounded-lg bg-[#1B8366] px-4 py-2 text-xs font-semibold text-[#FFFFFF] hover:bg-[#166B53] self-start"
-                  >
-                    Buka Seluruh Komponen
-                  </Link>
-                </div>
-              );
-            }
-
+          {strategicSections.filter((section) => section.unlockedOnStarter).map((sec) => {
             return (
               <div
                 key={sec.num}
@@ -547,8 +266,12 @@ export function RoadmapDetailView({
         </div>
       </section>
 
+      {isStarterLimited && <Link href="/settings/subscription" className="text-sm font-semibold text-primary-hover underline">
+        Buka seluruh tahap dan komponen dengan Growth atau Max
+      </Link>}
+
       {/* Komponen 11: Risiko & Mitigasi */}
-      <section className="rounded-xl border border-[#E1E8E4] bg-[#FFFFFF] p-6 space-y-4">
+      {!isStarterLimited && <section className="rounded-xl border border-[#E1E8E4] bg-[#FFFFFF] p-6 space-y-4">
         <div>
           <span className="text-xs font-semibold text-[#1B8366]">
             Komponen #11
@@ -594,7 +317,7 @@ export function RoadmapDetailView({
             </div>
           ))}
         </div>
-      </section>
+      </section>}
     </div>
   );
 }

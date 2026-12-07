@@ -1,3 +1,4 @@
+import { getAppSession } from "@/lib/supabase/app-session";
 import { NextResponse } from "next/server";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { CreateForumCommentSchema } from "@/lib/validations/forum";
@@ -15,7 +16,7 @@ export async function POST(
     const {
       data: { user },
       error: authError,
-    } = await supabase.auth.getUser();
+    } = await getAppSession(supabase);
 
     if (authError || !user) {
       return NextResponse.json(
@@ -103,7 +104,7 @@ export async function DELETE(
     const {
       data: { user },
       error: authError,
-    } = await supabase.auth.getUser();
+    } = await getAppSession(supabase);
 
     if (authError || !user) {
       return NextResponse.json(

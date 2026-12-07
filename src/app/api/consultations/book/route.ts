@@ -1,3 +1,5 @@
+import { getAppSession } from "@/lib/supabase/app-session";
+import { createAdminSupabaseClient } from "@/lib/supabase/admin";
 import { NextResponse } from "next/server";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { BookConsultationSchema } from "@/lib/validations/consultation";
@@ -13,7 +15,7 @@ export async function POST(request: Request) {
     const {
       data: { user },
       error: authError,
-    } = await supabase.auth.getUser();
+    } = await getAppSession(supabase);
 
     if (authError || !user) {
       return NextResponse.json(
@@ -58,90 +60,19 @@ export async function POST(request: Request) {
       );
     }
 
-    // Langkah 4: Periksa ketersediaan slot & cegah double booking
-    const { mentor_id, availability_id, business_topic, question_notes } =
-      parsed.data;
-
-    const { data: slot } = await supabase
-      .from("mentor_availability")
-      .select("id, mentor_id, slot_start, slot_end, is_booked")
-      .eq("id", availability_id)
-      .eq("mentor_id", mentor_id)
-      .maybeSingle();
-
-    if (!slot) {
-      return NextResponse.json(
-        { error: "Slot jadwal tidak ditemukan pada mentor ini." },
-        { status: 404 }
-      );
+    const { mentor_id, availability_id, business_topic, question_notes } = parsed.data;
+    const { data: booking, error } = await createAdminSupabaseClient().rpc("book_mentor_addon", {
+      member_id: user.id, target_mentor: mentor_id, target_slot: availability_id,
+      topic: business_topic, notes: question_notes ?? "",
+    });
+    if (error?.code === "P0002" || error?.code === "23505") {
+      return NextResponse.json({ error: "Slot mentor sudah terisi atau sudah lewat." }, { status: 409 });
     }
-
-    if (slot.is_booked || new Date(slot.slot_start) <= new Date()) {
-      return NextResponse.json(
-        {
-          error:
-            "Slot jadwal ini sudah dipesan oleh pengguna lain atau waktu sesi telah lewat. Silakan pilih slot waktu lainnya.",
-        },
-        { status: 409 }
-      );
+    if (error?.code === "42501") {
+      return NextResponse.json({ error: "Add-on ini tersedia untuk Rintis Max." }, { status: 403 });
     }
-
-    // Tandai slot secara kondisional hanya jika is_booked masih false
-    const { data: claimedSlot, error: claimError } = await supabase
-      .from("mentor_availability")
-      .update({ is_booked: true })
-      .eq("id", availability_id)
-      .eq("is_booked", false)
-      .select("id")
-      .maybeSingle();
-
-    if (claimError || !claimedSlot) {
-      return NextResponse.json(
-        {
-          error:
-            "Slot jadwal baru saja dipesan oleh pengguna lain. Silakan pilih jadwal lainnya.",
-        },
-        { status: 409 }
-      );
-    }
-
-    const { data: booking, error: bookingError } = await supabase
-      .from("consultation_bookings")
-      .insert({
-        user_id: user.id,
-        mentor_id,
-        availability_id,
-        business_topic,
-        question_notes,
-        status: "confirmed",
-      })
-      .select("*")
-      .single();
-
-    if (bookingError || !booking) {
-      // Kembalikan status slot jika insert gagal karena unique constraint (409)
-      await supabase
-        .from("mentor_availability")
-        .update({ is_booked: false })
-        .eq("id", availability_id);
-
-      return NextResponse.json(
-        {
-          error:
-            "Gagal mengonfirmasi jadwal karena slot sudah terisi. Silakan pilih slot waktu lain.",
-        },
-        { status: 409 }
-      );
-    }
-
-    // Langkah 5: Kembalikan respons JSON terstruktur
-    return NextResponse.json(
-      {
-        message: "Jadwal konsultasi 1-on-1 berhasil dikonfirmasi.",
-        booking,
-      },
-      { status: 201 }
-    );
+    if (error || !booking) throw new Error("Gagal memesan sesi 1-on-1.");
+    return NextResponse.json({ message: "Jadwal add-on 1-on-1 dikonfirmasi.", booking }, { status: 201 });
   } catch (error) {
     const message =
       error instanceof Error

@@ -15,6 +15,7 @@ export default async function MentorsDirectoryPage() {
   let mentors: Mentor[] = [];
   let availabilities: MentorAvailability[] = [];
   let planName = "Rintis Starter";
+  let isMentor = false;
 
   if (isSupabaseConfigured) {
     const supabase = await createServerSupabaseClient();
@@ -23,7 +24,7 @@ export default async function MentorsDirectoryPage() {
     } = await supabase.auth.getUser();
 
     if (user) {
-      const [mentorsRes, availRes, planTier] = await Promise.all([
+      const [mentorsRes, availRes, planTier, staff] = await Promise.all([
         supabase
           .from("mentors")
           .select("*")
@@ -34,11 +35,13 @@ export default async function MentorsDirectoryPage() {
           .eq("is_booked", false)
           .order("slot_start", { ascending: true }),
         getUserPlanTier(supabase, user.id),
+        supabase.from("mentor_staff").select("mentor_id").eq("user_id", user.id).maybeSingle(),
       ]);
 
       mentors = (mentorsRes.data ?? []) as Mentor[];
       availabilities = (availRes.data ?? []) as MentorAvailability[];
       planName = PLAN_ENTITLEMENTS[planTier].name;
+      isMentor = Boolean(staff.data);
     }
   }
 
@@ -50,8 +53,7 @@ export default async function MentorsDirectoryPage() {
             Direktori Mentor Praktisi
           </h1>
           <p className="mt-1 text-sm sm:text-base text-[#52645D]">
-            Konsultasikan validasi produk, perhitungan keuangan, dan strategi
-            ekspansi secara 1-on-1 bersama praktisi berpengalaman.
+            Temukan praktisi yang bisa membantu mengembangkan usaha Anda.
           </p>
         </div>
 
@@ -62,6 +64,11 @@ export default async function MentorsDirectoryPage() {
           <CalendarCheck className="h-4 w-4 text-[#1B8366]" />
           <span>Lihat Konsultasi Saya ({planName})</span>
         </Link>
+      </div>
+
+      <div className="flex flex-wrap gap-4 text-sm font-semibold text-primary-hover">
+        <Link href="/mentors/group" className="hover:underline">Jadwal sesi mentor grup</Link>
+        {isMentor && <Link href="/mentors/reviews" className="hover:underline">Ruang kerja mentor</Link>}
       </div>
 
       {mentors.length === 0 ? (

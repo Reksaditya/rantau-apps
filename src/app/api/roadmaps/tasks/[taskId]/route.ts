@@ -1,6 +1,11 @@
+import { getAppSession } from "@/lib/supabase/app-session";
+import { createAdminSupabaseClient } from "@/lib/supabase/admin";
 import { NextResponse } from "next/server";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { UpdateTaskStatusSchema } from "@/lib/validations/roadmap";
+import { findOwnedRoadmapTask } from "@/lib/roadmap/task-access";
+import { getUserPlanTier, PLAN_ENTITLEMENTS } from "@/lib/subscription/entitlements";
+import { z } from "zod";
 
 export async function PATCH(
   request: Request,
@@ -12,7 +17,7 @@ export async function PATCH(
     const {
       data: { user },
       error: authError,
-    } = await supabase.auth.getUser();
+    } = await getAppSession(supabase);
 
     if (authError || !user) {
       return NextResponse.json(
@@ -45,54 +50,37 @@ export async function PATCH(
       );
     }
 
-    // Langkah 3 & 4: Pencegahan IDOR (.eq('user_id', user.id)) & update status task
-    const { data: updatedTask, error: updateError } = await supabase
-      .from("roadmap_tasks")
-      .update({
-        status: parsed.data.status,
-        updated_at: new Date().toISOString(),
-      })
-      .eq("id", taskId)
-      .eq("user_id", user.id)
-      .select("id, roadmap_id, status")
-      .maybeSingle();
-
-    if (updateError || !updatedTask) {
-      return NextResponse.json(
-        { error: "Tugas tidak ditemukan atau Anda tidak memiliki akses." },
-        { status: 404 }
-      );
+    if (!z.uuid().safeParse(taskId).success) {
+      return NextResponse.json({ error: "Tugas tidak ditemukan." }, { status: 404 });
     }
 
-    // Hitung ulang persentase progres roadmap secara akurat di server
-    const { data: allTasks } = await supabase
-      .from("roadmap_tasks")
-      .select("status")
-      .eq("roadmap_id", updatedTask.roadmap_id)
-      .eq("user_id", user.id);
+    const [{ task, error: taskError }, planTier] = await Promise.all([
+      findOwnedRoadmapTask(supabase, user.id, taskId),
+      getUserPlanTier(supabase, user.id),
+    ]);
+    if (taskError) {
+      return NextResponse.json({ error: "Gagal memeriksa akses tugas." }, { status: 500 });
+    }
+    if (!task) {
+      return NextResponse.json({ error: "Tugas tidak ditemukan." }, { status: 404 });
+    }
+    if (task.stage.stage_order > PLAN_ENTITLEMENTS[planTier].maxUnlockedStages) {
+      return NextResponse.json({ error: "Tugas ini terkunci pada paket Anda." }, { status: 403 });
+    }
 
-    const totalTasks = allTasks?.length ?? 0;
-    const completedTasks =
-      allTasks?.filter((t) => t.status === "completed").length ?? 0;
-    const progressPercentage =
-      totalTasks > 0 ? Math.round((completedTasks / totalTasks) * 100) : 0;
-
-    await supabase
-      .from("roadmaps")
-      .update({
-        progress_percentage: progressPercentage,
-        updated_at: new Date().toISOString(),
-      })
-      .eq("id", updatedTask.roadmap_id)
-      .eq("user_id", user.id);
-
-    // Langkah 5: Kembalikan respons JSON terstruktur
+    const { data, error } = await createAdminSupabaseClient().rpc("set_roadmap_task_status", {
+      member_id: user.id, task_id: task.id, new_status: parsed.data.status,
+    }).single<{ roadmap_id: string; progress_percentage: number; completed_tasks: number; total_tasks: number }>();
+    if (error?.code === "42501") {
+      return NextResponse.json({ error: "Tugas ini terkunci pada paket Anda." }, { status: 403 });
+    }
+    if (error || !data) throw new Error("Status tugas gagal disimpan.");
     return NextResponse.json({
       message: "Status tugas berhasil diperbarui.",
-      task: updatedTask,
-      progressPercentage,
-      completedTasks,
-      totalTasks,
+      task: { id: task.id, roadmap_id: data.roadmap_id, status: parsed.data.status },
+      progressPercentage: data.progress_percentage,
+      completedTasks: data.completed_tasks,
+      totalTasks: data.total_tasks,
     });
   } catch (error) {
     const message =

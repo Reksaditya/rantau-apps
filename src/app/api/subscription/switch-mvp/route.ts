@@ -1,3 +1,5 @@
+import { getAppSession } from "@/lib/supabase/app-session";
+import { createAdminSupabaseClient } from "@/lib/supabase/admin";
 import { NextResponse } from "next/server";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { SwitchPlanMvpSchema } from "@/lib/validations/consultation";
@@ -10,7 +12,7 @@ export async function POST(request: Request) {
     const {
       data: { user },
       error: authError,
-    } = await supabase.auth.getUser();
+    } = await getAppSession(supabase);
 
     if (authError || !user) {
       return NextResponse.json(
@@ -46,7 +48,7 @@ export async function POST(request: Request) {
     const periodEnd = new Date(now.getTime() + 30 * 24 * 60 * 60 * 1000);
 
     // Langkah 4: Simpan perubahan paket ke tabel subscriptions secara aman di server
-    const { data: subscription, error: upsertError } = await supabase
+    const { data: subscription, error: upsertError } = await createAdminSupabaseClient()
       .from("subscriptions")
       .upsert(
         {
@@ -73,9 +75,8 @@ export async function POST(request: Request) {
 
     // Langkah 5: Kembalikan respons JSON terstruktur
     return NextResponse.json({
-      message: `Paket langganan berhasil diubah ke ${entitlement.name} (Mode Simulasi MVP).`,
+      message: `Paket langganan berhasil diubah ke ${entitlement.name}.`,
       subscription,
-      entitlement,
     });
   } catch (error) {
     const message =

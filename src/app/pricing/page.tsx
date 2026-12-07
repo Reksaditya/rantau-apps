@@ -1,33 +1,19 @@
 import Link from "next/link";
-import { CheckCircle2, Minus, Sparkles } from "lucide-react";
+import { CheckCircle2 } from "lucide-react";
 import { PublicNavbar, PublicFooter } from "@/components/layout/PublicNavbar";
 import { Badge } from "@/components/ui/Badge";
 import { FaqAccordionGrid, type FaqItem } from "@/components/ui/FaqAccordionGrid";
-import { PLAN_ENTITLEMENTS } from "@/lib/subscription/entitlements";
+import { PLAN_BENEFITS, PLAN_ENTITLEMENTS } from "@/lib/subscription/plans";
 import { getPublicEnv } from "@/lib/env";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 
 const PRICING_FAQS: FaqItem[] = [
-  {
-    question: "Bagaimana cara mencoba paket Rintis Growth atau Rintis Max di tahap MVP?",
-    answer:
-      "Setelah masuk ke akun Anda, buka menu Langganan & Kuota pada sidebar. Anda dapat langsung memilih dan mengaktifkan paket Starter, Growth, atau Max tanpa kartu kredit untuk menguji kuota server.",
-  },
-  {
-    question: "Apa yang terjadi pada tahap roadmap ke-4 dan seterusnya jika saya menggunakan Starter?",
-    answer:
-      "Pada paket Rintis Starter, ringkasan bisnis dan 3 tahapan implementasi awal terbuka penuh. Tahap ke-4 dan seterusnya disimpan aman di database dan langsung terbuka begitu Anda beralih ke paket Growth atau Max.",
-  },
-  {
-    question: "Apakah kuota harian yang tidak terpakai akan diakumulasikan ke hari berikutnya?",
-    answer:
-      "Kuota bersifat harian dan di-reset otomatis setiap pukul 00:00 WIB (Asia/Jakarta) kembali ke batas maksimal paket Anda.",
-  },
-  {
-    question: "Apakah pengguna Starter tetap bisa membaca diskusi di Forum Komunitas?",
-    answer:
-      "Ya, pengguna Rintis Starter memiliki akses baca (Read-only) penuh terhadap seluruh topik dan komentar di Forum Komunitas serta dapat melihat profil mentor di Direktori Mentor.",
-  },
+  { question: "Berapa roadmap yang bisa saya buat?",
+    answer: "Setiap akun punya satu roadmap. Growth dan Max dapat membuat revisi dan membuka riwayat versinya." },
+  { question: "Kapan jatah kirim ulang Growth diperbarui?",
+    answer: "Setiap tugas mendapat tiga kesempatan kirim ulang per hari. Jatah diperbarui pukul 00.00 WIB." },
+  { question: "Bagaimana cara mengubah paket?",
+    answer: "Masuk ke akun dan buka Langganan & Kuota. Aktivasi paket saat ini tersedia tanpa pembayaran online." },
 ];
 
 export default async function PricingPage() {
@@ -52,57 +38,6 @@ export default async function PricingPage() {
     PLAN_ENTITLEMENTS.max,
   ];
 
-  const comparisonRows = [
-    {
-      label: "Target Pengguna Utama",
-      starter: "Eksplorasi ide bisnis awal",
-      growth: "Perencanaan & pengembangan usaha mendalam",
-      max: "Pendampingan komprehensif bersama AI & Mentor",
-    },
-    {
-      label: "Kuota Generate Roadmap Harian",
-      starter: "2x per hari",
-      growth: "10x per hari",
-      max: "25x per hari",
-    },
-    {
-      label: "Cakupan Tampilan Tahap Roadmap",
-      starter: "Ringkasan + 3 tahap awal terbuka penuh",
-      growth: "Seluruh tahapan & 12 komponen terbuka penuh",
-      max: "Seluruh tahapan & 12 komponen terbuka penuh",
-    },
-    {
-      label: "Penyimpanan & Manajemen Status Task",
-      starter: "Tersedia",
-      growth: "Tersedia",
-      max: "Tersedia",
-    },
-    {
-      label: "Akses AI Business Assistant",
-      starter: "Tidak tersedia",
-      growth: "Tersedia (Kontekstual dengan Roadmap)",
-      max: "Tersedia (Kontekstual dengan Roadmap)",
-    },
-    {
-      label: "Kuota Pesan AI Assistant Harian",
-      starter: "0 pesan / hari",
-      growth: "30 pesan / hari",
-      max: "100 pesan / hari",
-    },
-    {
-      label: "Hak Akses Community Forum",
-      starter: "Baca diskusi (Read-only)",
-      growth: "Baca, buat diskusi, komentar, & upvote",
-      max: "Baca, buat diskusi, komentar, & upvote",
-    },
-    {
-      label: "Booking Konsultasi Mentor 1-on-1",
-      starter: "Tidak tersedia",
-      growth: "Tidak tersedia",
-      max: "Tersedia (Akses penuh booking slot)",
-    },
-  ];
-
   return (
     <div className="min-h-screen flex flex-col bg-[#F8FAF9]">
       <PublicNavbar isAuthenticated={isAuthenticated} />
@@ -116,13 +51,7 @@ export default async function PricingPage() {
               Pilih Paket Pendamping Sesuai Fase Usaha Anda
             </h1>
             <p className="text-base text-[#52645D]">
-              Mulai gratis dengan Rintis Starter untuk memvalidasi ide awal,
-              atau beralih ke Growth dan Max untuk membuka seluruh 12 komponen
-              strategis, AI Assistant harian, dan sesi konsultasi mentor.
-            </p>
-            <p className="text-xs font-medium text-[#718078]">
-              Keterangan jujur MVP: Harga di bawah merupakan placeholder
-              simulasi MVP dan belum menarik biaya pembayaran online.
+              Bandingkan manfaat Starter, Growth, dan Max untuk usaha Anda.
             </p>
           </div>
 
@@ -222,61 +151,24 @@ export default async function PricingPage() {
             })}
           </div>
 
-          {/* Tabel Perbandingan Hak Akses (Entitlement Matrix) */}
-          <section className="rounded-xl border border-[#E1E8E4] bg-[#FFFFFF] overflow-hidden">
-            <div className="border-b border-[#E1E8E4] bg-[#172B25] p-6 text-[#FFFFFF] flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-              <div>
-                <h2 className="font-heading text-xl font-bold text-[#FFFFFF]">
-                  Matriks Perbandingan Hak Akses & Kuota Harian
-                </h2>
-                <p className="mt-1 text-xs sm:text-sm text-[#E8F4F0]">
-                  Seluruh kuota harian ditegakkan di sisi server dan di-reset
-                  otomatis pukul 00:00 WIB.
-                </p>
-              </div>
-              <span className="inline-flex items-center gap-1.5 rounded-md bg-[#125642] border border-[#1B8366] px-3 py-1.5 text-xs font-medium text-[#E8F4F0] self-start sm:self-auto">
-                <Sparkles className="h-3.5 w-3.5 text-[#B7DCCF]" />
-                <span>Zona Waktu Asia/Jakarta</span>
-              </span>
-            </div>
-
-            <div className="overflow-x-auto">
-              <table className="w-full text-left border-collapse">
-                <thead>
-                  <tr className="border-b border-[#E1E8E4] bg-[#F8FAF9] text-xs font-semibold text-[#52645D]">
-                    <th className="p-4 min-w-[220px]">Atribut / Hak Akses</th>
-                    <th className="p-4 min-w-[180px]">Rintis Starter</th>
-                    <th className="p-4 min-w-[200px] text-[#1B8366]">
-                      Rintis Growth
-                    </th>
-                    <th className="p-4 min-w-[200px]">Rintis Max</th>
+          <section className="space-y-4">
+            <h2 className="text-2xl">Bandingkan manfaat paket</h2>
+            <div className="overflow-x-auto rounded-xl border border-border-base bg-surface" tabIndex={0}
+              role="region" aria-label="Perbandingan paket langganan">
+              <table className="w-full border-collapse text-left text-sm">
+                <thead className="bg-[#F8FAF9]">
+                  <tr>
+                    <th scope="col" className="p-4">Manfaat</th>
+                    {plans.map((plan) => <th key={plan.tier} scope="col" className="min-w-44 p-4">{plan.name}</th>)}
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-[#E1E8E4] text-sm">
-                  {comparisonRows.map((row) => (
-                    <tr key={row.label} className="hover:bg-[#F8FAF9]">
-                      <td className="p-4 font-medium text-[#172B25]">
-                        {row.label}
-                      </td>
-                      <td className="p-4 text-[#52645D]">
-                        {row.starter === "Tidak tersedia" ? (
-                          <span className="inline-flex items-center gap-1 text-[#718078]">
-                            <Minus className="h-4 w-4" /> Tidak tersedia
-                          </span>
-                        ) : (
-                          row.starter
-                        )}
-                      </td>
-                      <td className="p-4 font-medium text-[#172B25] bg-[#E8F4F0]/40">
-                        {row.growth === "Tidak tersedia" ? (
-                          <span className="inline-flex items-center gap-1 text-[#718078]">
-                            <Minus className="h-4 w-4" /> Tidak tersedia
-                          </span>
-                        ) : (
-                          row.growth
-                        )}
-                      </td>
-                      <td className="p-4 text-[#172B25]">{row.max}</td>
+                <tbody className="divide-y divide-[#E1E8E4]">
+                  {PLAN_BENEFITS.map((benefit) => (
+                    <tr key={benefit.label}>
+                      <th scope="row" className="p-4 font-semibold">{benefit.label}</th>
+                      {plans.map((plan) => <td key={plan.tier} className="p-4 text-text-secondary">
+                        {benefit[plan.tier] ?? "Tidak tersedia"}
+                      </td>)}
                     </tr>
                   ))}
                 </tbody>
@@ -290,10 +182,6 @@ export default async function PricingPage() {
               <h2 className="font-heading text-2xl font-bold text-[#172B25]">
                 Pertanyaan Seputar Paket & Kuota
               </h2>
-              <p className="text-sm text-[#52645D]">
-                Penjelasan mengenai mekanisme simulasi paket MVP dan aturan
-                kuota harian.
-              </p>
             </div>
             <FaqAccordionGrid items={PRICING_FAQS} />
           </section>

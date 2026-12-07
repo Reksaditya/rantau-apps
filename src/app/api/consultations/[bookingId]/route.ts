@@ -1,3 +1,6 @@
+import { getAppSession } from "@/lib/supabase/app-session";
+import { z } from "zod";
+import { createAdminSupabaseClient } from "@/lib/supabase/admin";
 import { NextResponse } from "next/server";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { UpdateConsultationStatusSchema } from "@/lib/validations/consultation";
@@ -12,7 +15,7 @@ export async function PATCH(
     const {
       data: { user },
       error: authError,
-    } = await supabase.auth.getUser();
+    } = await getAppSession(supabase);
 
     if (authError || !user) {
       return NextResponse.json(
@@ -45,57 +48,17 @@ export async function PATCH(
       );
     }
 
-    // Langkah 4: Pencegahan IDOR (.eq('user_id', user.id))
-    const { data: existingBooking } = await supabase
-      .from("consultation_bookings")
-      .select("id, availability_id, status")
-      .eq("id", bookingId)
-      .eq("user_id", user.id)
-      .maybeSingle();
-
-    if (!existingBooking) {
-      return NextResponse.json(
-        { error: "Jadwal konsultasi tidak ditemukan." },
-        { status: 404 }
-      );
+    if (!z.uuid().safeParse(bookingId).success) {
+      return NextResponse.json({ error: "Jadwal tidak ditemukan." }, { status: 404 });
     }
-
-    const updatePayload: {
-      status: "completed" | "cancelled";
-      updated_at: string;
-      meeting_notes?: string;
-    } = {
-      status: parsed.data.status,
-      updated_at: new Date().toISOString(),
-    };
-
-    if (parsed.data.meeting_notes !== undefined) {
-      updatePayload.meeting_notes = parsed.data.meeting_notes;
+    const { data: updatedBooking, error } = await createAdminSupabaseClient().rpc("update_mentor_addon", {
+      member_id: user.id, booking_id: bookingId, new_status: parsed.data.status,
+      notes: parsed.data.meeting_notes ?? null,
+    });
+    if (error?.code === "P0002") {
+      return NextResponse.json({ error: "Jadwal sudah ditutup atau tidak ditemukan." }, { status: 409 });
     }
-
-    const { data: updatedBooking, error: updateError } = await supabase
-      .from("consultation_bookings")
-      .update(updatePayload)
-      .eq("id", bookingId)
-      .eq("user_id", user.id)
-      .select("*")
-      .single();
-
-    if (updateError || !updatedBooking) {
-      return NextResponse.json(
-        { error: "Gagal memperbarui status konsultasi." },
-        { status: 500 }
-      );
-    }
-
-    // Jika dibatalkan, bebaskan kembali slot jadwal mentor agar dapat dipesan kembali
-    if (parsed.data.status === "cancelled") {
-      await supabase
-        .from("mentor_availability")
-        .update({ is_booked: false })
-        .eq("id", existingBooking.availability_id);
-    }
-
+    if (error || !updatedBooking) throw new Error("Gagal memperbarui jadwal.");
     return NextResponse.json({
       message:
         parsed.data.status === "cancelled"

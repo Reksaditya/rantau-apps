@@ -54,6 +54,7 @@ export const BusinessProfileInputSchema = z.object({
 export type BusinessProfileInput = z.infer<typeof BusinessProfileInputSchema>;
 
 export const GenerateRoadmapRequestSchema = BusinessProfileInputSchema.extend({
+  is_revision: z.boolean().default(false),
   save_to_business_profile: z.boolean().optional().default(true),
 });
 
@@ -82,7 +83,7 @@ export const RoadmapStageAISchema = z.object({
   goal: z.string().min(5),
   description: z.string().min(10),
   estimated_duration: z.string().min(2),
-  tasks: z.array(RoadmapTaskAISchema).min(2).max(8),
+  tasks: z.array(RoadmapTaskAISchema).min(3).max(8),
 });
 
 export const RiskMitigationAISchema = z.object({
@@ -102,10 +103,19 @@ export const RoadmapAIResponseSchema = z.object({
   capital_cost_estimation: z.string().min(20),
   marketing_acquisition_strategy: z.string().min(20),
   operational_plan: z.string().min(20),
-  stages: z.array(RoadmapStageAISchema).min(4).max(7),
+  stages: z.array(RoadmapStageAISchema).min(5).max(7),
   risks_and_mitigation: z.array(RiskMitigationAISchema).min(2).max(6),
-  next_priority_actions: z.array(z.string().min(5)).min(3).max(6),
+  next_priority_actions: z.array(z.string().min(3)).min(3).max(6),
   disclaimer_note: z.string().min(15),
+}).superRefine((roadmap, context) => {
+  const orders = roadmap.stages.map((stage) => stage.stage_order).sort((a, b) => a - b);
+  if (orders.some((order, index) => order !== index + 1)) {
+    context.addIssue({
+      code: "custom",
+      path: ["stages"],
+      message: "Urutan tahap harus unik dan berurutan mulai dari 1.",
+    });
+  }
 });
 
 export type RoadmapAIResponse = z.infer<typeof RoadmapAIResponseSchema>;

@@ -63,7 +63,7 @@ Rintis bukan sekadar generator ide bisnis. Platform ini dirancang untuk membantu
 ### 3.1 Goals (Tujuan Utama MVP)
 1. Menyediakan alur autentikasi dan penyimpanan profil bisnis pengguna secara aman menggunakan Supabase Auth dan PostgreSQL.
 2. Menghasilkan **AI Business Roadmap** yang adaptif (menyesuaikan kondisi bisnis: *belum dimulai*, *sedang dirintis*, atau *sudah berjalan*) menggunakan Google Gemini API dengan validasi skema JSON ketat.
-3. Menyediakan visualisasi roadmap dalam bentuk tahapan (*stepper/timeline*) dan manajemen status *task* yang menyimpan persentase progres ke database.
+3. Menyediakan graf tahap usaha dan manajemen status tugas yang menyimpan persentase progres ke database.
 4. Menerapkan sistem tiga paket langganan (**Rintis Starter**, **Rintis Growth**, **Rintis Max**) dengan pembatasan hak akses (*entitlement*) dan kuota harian di sisi server.
 5. Menyediakan **AI Business Assistant** yang terhubung dengan konteks roadmap pengguna beserta penyimpanan riwayat percakapan.
 6. Menyediakan **Community Forum** untuk berdiskusi berdasarkan kategori bisnis dengan proteksi kepemilikan konten.
@@ -81,7 +81,7 @@ Rintis bukan sekadar generator ide bisnis. Platform ini dirancang untuk membantu
 
 | ID | User Story | Kriteria Penerimaan (Acceptance Criteria) |
 | --- | --- | --- |
-| **US-01** | Sebagai pengunjung, saya ingin memahami manfaat Rintis dan perbedaan paket langganannya sebelum mendaftar. | 1. Landing page menampilkan masalah, solusi, cara kerja, fitur utama, dan paket langganan.<br>2. Halaman `/pricing` menampilkan perbandingan jelas antara Starter, Growth, dan Max beserta keterangan harga placeholder MVP. |
+| **US-01** | Sebagai pengunjung, saya ingin memahami manfaat Rintis dan perbedaan paket langganannya sebelum mendaftar. | 1. Landing page menampilkan masalah, solusi, cara kerja, fitur utama, dan paket langganan.<br>2. Halaman `/pricing` menampilkan perbandingan jelas antara Starter, Growth, dan Max dan manfaat masing-masing. |
 | **US-02** | Sebagai pengguna baru, saya ingin membuat akun, masuk, dan mengisi profil kondisi bisnis saya. | 1. Registrasi dan login via Supabase Auth berhasil membuat sesi serta profil default (`starter`).<br>2. Pengguna dapat menyimpan dan memperbarui data profil bisnis di database. |
 | **US-03** | Sebagai entrepreneur, saya ingin memasukkan ide atau kondisi usaha saya agar AI membuatkan roadmap bisnis yang terstruktur. | 1. Form input menyesuaikan pertanyaan dengan tahap bisnis (`not_started`, `starting`, `running`).<br>2. Server memeriksa sisa kuota harian sebelum memanggil Gemini API.<br>3. Output AI tervalidasi mencakup 12 komponen wajib dan disimpan sebagai versi roadmap baru tanpa menimpa roadmap lama. |
 | **US-04** | Sebagai pengguna, saya ingin menandai status setiap tugas pada roadmap agar saya mengetahui progres eksekusi bisnis saya. | 1. Pengguna dapat mengubah status task menjadi `not_started`, `in_progress`, atau `completed`.<br>2. Persentase progres roadmap dihitung ulang di server dan disimpan ke database. |
@@ -97,6 +97,7 @@ Rintis bukan sekadar generator ide bisnis. Platform ini dirancang untuk membantu
 - Mendukung registrasi dengan nama lengkap, email, dan kata sandi melalui Supabase Auth.
 - Saat pengguna baru terdaftar, sistem otomatis membuat baris pada tabel `profiles` dan `subscriptions` dengan paket default `starter` (`active`).
 - Mendukung login, logout, dan proteksi rute aplikasi menggunakan *middleware* sesi Supabase.
+- Sesi login berlaku selama lima jam sejak masuk. Setelah batas waktu tercapai, pengguna harus masuk kembali.
 
 ### FR-02 — Onboarding & Profil Bisnis (`business_profiles`)
 - Pengguna dapat mengisi dan memperbarui informasi bisnis: nama/ide bisnis, kondisi bisnis (`not_started`, `starting`, `running`), kategori industri, deskripsi produk/jasa, target pelanggan, lokasi operasional, estimasi modal, tujuan bisnis, kendala utama, dan pengalaman bisnis sebelumnya.
@@ -121,7 +122,7 @@ Rintis bukan sekadar generator ide bisnis. Platform ini dirancang untuk membantu
 - Menyimpan setiap hasil generate sebagai roadmap baru dengan nomor versi (`version`) yang bertambah, sehingga riwayat roadmap lama tetap tersimpan utuh.
 
 ### FR-04 — Visualisasi Roadmap & Manajemen Task
-- Menampilkan tahapan roadmap dalam komponen *stepper/timeline* yang memuat judul tahap, tujuan, deskripsi singkat, daftar *task*, prioritas (`low`, `medium`, `high`), estimasi durasi, *expected output*, indikator keberhasilan, dan dependensi.
+- Menampilkan graf dengan nama kegiatan pada setiap simpul. Memilih simpul membuka panel berisi tujuan, deskripsi, dan daftar tugas. Setiap tugas membuka detail berisi panduan pengerjaan, prioritas, durasi, hasil yang diharapkan, indikator keberhasilan, dan prasyarat.
 - Pengguna dapat mengubah status setiap *task* (`not_started`, `in_progress`, `completed`) dan melihat pembaruan bilah progres (*progress bar*) secara langsung.
 
 ### FR-05 — Sistem Langganan & Kuota Harian
@@ -164,11 +165,11 @@ Rintis bukan sekadar generator ide bisnis. Platform ini dirancang untuk membantu
 4. `/register` — **Register Page:** Formulir pendaftaran akun baru.
 
 ### 7.2 Halaman Aplikasi Terautentikasi (Authenticated Pages)
-1. `/dashboard` — **Dashboard Utama:** Ringkasan profil bisnis, progres roadmap terakhir, sisa kuota AI hari ini, diskusi forum terbaru, dan jadwal konsultasi mendatang.
+1. `/dashboard` — **Dashboard Utama:** Kartu profil usaha dengan progres dan tugas aktif, tahapan roadmap, diskusi forum terbaru, dan jadwal konsultasi.
 2. `/onboarding` — **Onboarding / Profil Bisnis:** Formulir pengisian konteks bisnis awal setelah registrasi.
 3. `/roadmaps` — **Daftar Roadmap:** Katalog seluruh roadmap yang pernah dibuat pengguna beserta indikator progres dan versi.
 4. `/roadmaps/new` — **Create Roadmap:** Formulir bertahap pembuatan roadmap bisnis berbasis AI.
-5. `/roadmaps/[id]` — **Detail Roadmap & Task Management:** Tampilan lengkap 12 komponen strategis, visualisasi *stepper* tahapan, dan pengelolaan status tugas.
+5. `/roadmaps/[id]` — **Detail Roadmap:** Tampilan 12 komponen strategis dan graf tahapan. `/roadmaps/[id]/tasks/[taskId]` menampilkan detail dan pengelolaan status tugas.
 6. `/assistant` — **AI Business Assistant:** Ruang percakapan AI dengan pemilih konteks roadmap dan daftar riwayat diskusi di panel samping.
 7. `/forum` — **Community Forum:** Daftar diskusi komunitas, filter kategori, pencarian, dan tombol buat postingan.
 8. `/forum/new` & `/forum/[id]/edit` — **Buat / Edit Diskusi:** Formulir pembuatan dan pembaruan topik diskusi.
@@ -176,7 +177,7 @@ Rintis bukan sekadar generator ide bisnis. Platform ini dirancang untuk membantu
 10. `/mentors` — **Direktori Mentor:** Daftar mentor berdasarkan keahlian.
 11. `/mentors/[id]` — **Profil Mentor & Pemilihan Slot:** Detail pengalaman mentor dan formulir pemesanan slot jadwal.
 12. `/consultations` & `/consultations/[id]` — **Konsultasi Saya:** Daftar riwayat *booking* konsultasi dan halaman detail sesi/catatan.
-13. `/settings/subscription` — **Langganan & Kuota:** Informasi paket aktif, bar pemakaian kuota harian, dan pengelolaan upgrade paket MVP.
+13. `/settings/subscription` — **Langganan & Kuota:** Informasi paket aktif, indikator vertikal slot roadmap, dan pengelolaan paket.
 14. `/settings/profile` — **Pengaturan Akun & Usaha:** Pembaruan nama pengguna dan profil bisnis.
 
 ---
@@ -201,22 +202,26 @@ Rintis bukan sekadar generator ide bisnis. Platform ini dirancang untuk membantu
 
 ### 9.1 Matriks Entitlement Paket Langganan
 
-| Atribut / Hak Akses | Rintis Starter (`starter`) | Rintis Growth (`growth`) | Rintis Max (`max`) |
+| Hak akses | Starter | Growth | Max |
 | --- | --- | --- | --- |
-| **Target Pengguna** | Eksplorasi ide bisnis awal | Perencanaan & pengembangan usaha mendalam | Pendampingan bisnis komprehensif bersama AI & Mentor |
-| **Harga (Placeholder MVP)** | Rp0 / bulan | Rp99.000 / bulan *(Placeholder)* | Rp299.000 / bulan *(Placeholder)* |
-| **Kuota Generate Roadmap Harian** | 2x per hari | 10x per hari | 25x per hari |
-| **Cakupan Tampilan Tahap Roadmap** | Ringkasan + 3 tahap awal terbuka penuh (tahap lanjutan terkunci) | Seluruh tahapan & 12 komponen terbuka penuh | Seluruh tahapan & 12 komponen terbuka penuh |
-| **Penyimpanan & Manajemen Task** | Tersedia | Tersedia | Tersedia |
-| **Akses AI Business Assistant** | Tidak tersedia | Tersedia | Tersedia |
-| **Kuota Pesan AI Assistant Harian** | 0 pesan / hari | 30 pesan / hari | 100 pesan / hari |
-| **Akses Community Forum** | Baca diskusi (*Read-only*) | Baca, buat postingan, komentar, & *upvote* | Baca, buat postingan, komentar, & *upvote* |
-| **Booking Konsultasi Mentor 1-on-1** | Tidak tersedia | Tidak tersedia | Tersedia (akses penuh booking slot tersedia) |
+| Harga per bulan | Rp0 | Rp99.000 | Rp299.000 |
+| Roadmap per akun | 1, ringkasan dan 3 tahap awal | 1, semua tahap dan 12 komponen | 1, semua tahap dan 12 komponen |
+| Template dokumen | 3 tahap awal | Semua tugas | Semua tugas |
+| Pengiriman | Sekali per tugas di tahap 1 | Semua tugas dan 3 kirim ulang per tugas per hari | Semua tugas dengan kirim ulang sesuai batas wajar |
+| Feedback AI | Kekuatan dan 1 saran | Rubrik, kekurangan, dan langkah perbaikan | Termasuk perbandingan revisi dan prioritas perbaikan |
+| Progres, lencana, pengingat, direktori mentor | Ya | Ya | Ya |
+| Asisten AI dan riwayat versi | — | Ya | Ya |
+| Forum | Baca diskusi dan komentar | Penuh | Penuh dan komunitas eksklusif |
+| Mentor grup dan review manusia | — | — | 1 sesi grup dan 1 review tugas kunci per bulan |
+| Konsultasi 1-on-1 | — | — | Add-on |
+| Laporan kesiapan (PDF) | — | Ringkas | Lengkap |
+| Ekspor | — | Roadmap | Roadmap dan kerangka slide pitch |
 
-### 9.2 Aturan Perhitungan & Reset Kuota Harian
-- Kuota dihitung berdasarkan tanggal hari berjalan pada zona waktu **Asia/Jakarta (WIB)** menggunakan kolom `usage_date` di tabel `usage_records`.
-- Kuota otomatis ter-reset setiap pergantian hari (`00:00 WIB`) karena pencatatan menggunakan kunci komposit unik `(user_id, feature_key, usage_date)`.
-- Pemeriksaan dan penambahan jumlah pemakaian (`used_count`) dilakukan di dalam satu fungsi transaksi PostgreSQL atomik (`FOR UPDATE` row lock) agar pengguna tidak dapat melewati batas kuota dengan mengirimkan beberapa permintaan secara bersamaan (*concurrent requests*).
+### 9.2 Aturan Pemakaian dan Periode
+- Versi terdahulu tetap tersimpan. Riwayat versi tersedia untuk Growth dan Max.
+- Laporan kesiapan Growth dan Max serta kerangka slide pitch deck Max dapat diunduh ketika minimal 50% tugas pada versi roadmap yang dipilih sudah selesai.
+- Batas kirim ulang Growth dihitung per tugas dan diperbarui pukul 00.00 WIB. Batas pemakaian wajar Asisten AI diperiksa oleh server.
+- Kuota sesi grup mengikuti bulan jadwal. Kuota review manusia mengikuti bulan saat permintaan diajukan. Keduanya memakai waktu Asia/Jakarta.
 
 ---
 

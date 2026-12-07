@@ -165,18 +165,19 @@ Gunakan kelipatan konsisten berbasis `4px`:
 ## 6. Panduan Desain Halaman & Fitur Khusus
 
 ### 6.1 Dashboard Layout
-- Bagian atas menampilkan sapaan pengguna, badge paket langganan aktif (`Rintis Starter` / `Growth` / `Max`), dan ringkasan sisa kuota harian dalam kartu metrik ringkas.
-- Bagian utama menampilkan kartu **Roadmap Aktif Terakhir** lengkap dengan bilah progres `#1B8366` dan 3 tugas prioritas berikutnya agar pengguna dapat langsung melanjutkan pekerjaan.
+- Bagian atas menampilkan sapaan dua baris dengan nama depan pengguna dan nama paket aktif. Garis bawahnya sejajar dengan tepi kartu.
+- Kartu **Profil Usaha** mengisi lebar area konten. Tampilkan nama usaha, cuplikan deskripsi maksimal 150 kata, bilah **Progres Eksekusi Tugas**, dan tautan ke tugas yang sedang dikerjakan.
+- Kartu roadmap aktif menampilkan tahapan dan tautan untuk melanjutkan pekerjaan.
 
-### 6.2 Roadmap Visualization & Stepper
-- **Bagian Strategis (12 Komponen):** Ditampilkan dalam tata letak grid kartu 2 kolom yang rapi (Ringkasan & Diagnosis, Target Pasar, Validasi, Value Proposition, Model Pendapatan, Estimasi Modal, Strategi Pemasaran, Operasional, serta Risiko & Mitigasi) disertai *banner disclaimer* berlatar `#FFF4D6` dan teks `#9A6700`.
-- **Bagian Timeline & Tasks:** Menggunakan *vertical stepper* bernomor urut (`1`, `2`, `3`...) dengan lingkaran indikator `#1B8366` dan teks `#FFFFFF`. Setiap tahap menampilkan daftar *task* dengan pemilih status (`Belum Dimulai`, `Sedang Dikerjakan`, `Selesai`) yang langsung memperbarui *progress bar* utama.
-- **Locked Stage Callout (Khusus Paket Starter):** Tahapan di atas batas paket Starter ditampilkan dengan kartu terkunci berlatar `#E8F4F0`, border `#B7DCCF`, dan tombol CTA untuk melihat halaman *upgrade* paket.
+### 6.2 Graf Roadmap & Detail Tugas
+- **Bagian Strategis (12 Komponen):** Ditampilkan dalam tata letak grid kartu 2 kolom yang rapi (Ringkasan & Diagnosis, Target Pasar, Validasi, Value Proposition, Model Pendapatan, Estimasi Modal, Strategi Pemasaran, Operasional, serta Risiko & Mitigasi) disertai catatan estimasi berteks `#52645D` dengan border `#E1E8E4`.
+- **Graf Tahap Usaha:** Simpul memakai judul kegiatan tanpa awalan angka. Garis menghubungkan simpul mengikuti urutan tahap. Simpul terpilih memakai latar `#E8F4F0` dan tepi `#1B8366`. Panel samping menampilkan tujuan, deskripsi, dan daftar tugas. Setiap tugas membuka halaman detail dengan pemilih status yang memperbarui progres roadmap.
+- **Locked Stage Callout (Khusus Paket Starter):** Starter menampilkan ringkasan dan tiga tahap awal. Tautan paket membuka informasi akses penuh.
 
 ### 6.3 Pricing Cards
 - Menampilkan 3 kartu sejajar pada layar desktop (`Starter`, `Growth`, `Max`).
 - Kartu **Rintis Growth** ditonjolkan dengan border `2px solid #1B8366` dan badge `"Paling Populer"` (`#E8F4F0` / `#1B8366`).
-- Menyertakan keterangan jujur berwarna `#718078` bahwa harga yang tercantum adalah placeholder MVP dan belum menarik biaya pembayaran online.
+- Kartu menampilkan harga per bulan, deskripsi singkat, dan manfaat tiap paket.
 
 ### 6.4 Community Forum Components
 - Menggunakan tata letak 2 kolom pada desktop: kolom kiri (`240px`) untuk filter **Kategori Diskusi**, dan kolom utama untuk bilah pencarian serta daftar kartu diskusi.

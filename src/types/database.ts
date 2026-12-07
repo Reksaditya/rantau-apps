@@ -108,6 +108,7 @@ export interface RoadmapTask {
   stage_id: string;
   user_id: string;
   task_order: number;
+  due_on: string | null;
   title: string;
   description: string;
   priority: TaskPriority;

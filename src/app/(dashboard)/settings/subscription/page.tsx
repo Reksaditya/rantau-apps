@@ -1,6 +1,6 @@
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { getPublicEnv } from "@/lib/env";
-import { getDailyUsageSummary } from "@/lib/subscription/entitlements";
+import { getAccountPlanSummary } from "@/lib/subscription/entitlements";
 import { SubscriptionManagerClient } from "@/components/settings/SubscriptionManagerClient";
 
 export default async function SubscriptionSettingsPage() {
@@ -9,11 +9,7 @@ export default async function SubscriptionSettingsPage() {
     return (
       <SubscriptionManagerClient
         currentPlanTier="starter"
-        usageDate="-"
-        roadmapUsed={0}
-        roadmapLimit={2}
-        assistantUsed={0}
-        assistantLimit={0}
+        hasRoadmap={false}
       />
     );
   }
@@ -27,27 +23,22 @@ export default async function SubscriptionSettingsPage() {
     return null;
   }
 
-  const usage = await getDailyUsageSummary(supabase, user.id);
+  const usage = await getAccountPlanSummary(supabase, user.id);
 
   return (
     <div className="space-y-6">
       <div>
         <h1 className="font-heading text-2xl sm:text-[30px] font-bold text-[#172B25]">
-          Langganan & Kuota Harian
+          Langganan & Kuota
         </h1>
         <p className="mt-1 text-sm sm:text-base text-[#52645D]">
-          Kelola paket langganan Rintis Anda dan pantau sisa kuota harian fitur
-          AI.
+          Kelola paket dan lihat pemakaian slot roadmap.
         </p>
       </div>
 
       <SubscriptionManagerClient
         currentPlanTier={usage.planTier}
-        usageDate={usage.usageDate}
-        roadmapUsed={usage.roadmap.used}
-        roadmapLimit={usage.roadmap.limit}
-        assistantUsed={usage.assistant.used}
-        assistantLimit={usage.assistant.limit}
+        hasRoadmap={Boolean(usage.roadmapId)}
       />
     </div>
   );

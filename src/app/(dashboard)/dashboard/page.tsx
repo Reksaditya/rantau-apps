@@ -1,16 +1,15 @@
 import Link from "next/link";
 import {
-  Plus,
   Calendar,
   MessagesSquare,
   Briefcase,
-  Sparkles,
   CheckCircle2,
   Map,
 } from "lucide-react";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { getPublicEnv } from "@/lib/env";
-import { getDailyUsageSummary } from "@/lib/subscription/entitlements";
+import { getJakartaDateString, getUserPlanTier, PLAN_ENTITLEMENTS } from "@/lib/subscription/entitlements";
+import { getTaskProgressPercentage } from "@/lib/roadmap/progress";
 import { Badge } from "@/components/ui/Badge";
 import { EmptyState } from "@/components/ui/AlertBanner";
 import type {
@@ -53,7 +52,7 @@ export default async function DashboardPage() {
   const [
     profileRes,
     businessProfileRes,
-    usageSummary,
+    planTier,
     latestRoadmapRes,
     recentForumRes,
     upcomingBookingRes,
@@ -68,12 +67,12 @@ export default async function DashboardPage() {
       .select("*")
       .eq("user_id", user.id)
       .maybeSingle(),
-    getDailyUsageSummary(supabase, user.id),
+    getUserPlanTier(supabase, user.id),
     supabase
       .from("roadmaps")
-      .select("*")
+      .select("id,title,business_name,business_stage,industry_category,business_summary,operational_location,version")
       .eq("user_id", user.id)
-      .order("created_at", { ascending: false })
+      .order("version", { ascending: false })
       .limit(1)
       .maybeSingle(),
     supabase
@@ -102,20 +101,27 @@ export default async function DashboardPage() {
       .maybeSingle(),
   ]);
 
-  const firstName =
-    (
-      profileRes.data?.full_name ||
-      (user.user_metadata?.full_name as string) ||
-      "Entrepreneur"
-    )
-      .split(" ")[0]
-      .trim() || "Entrepreneur";
+  const metadataName = user.user_metadata?.full_name;
+  const fullName = profileRes.data?.full_name?.trim()
+    || (typeof metadataName === "string" ? metadataName.trim() : "");
+  const firstName = fullName.split(/\s+/)[0] || "User";
 
+  const plan = PLAN_ENTITLEMENTS[planTier];
   const businessProfile = businessProfileRes.data as BusinessProfile | null;
   const latestRoadmap = latestRoadmapRes.data as Roadmap | null;
   const recentPosts = (recentForumRes.data ?? []) as unknown as ForumPost[];
   const upcomingBooking =
     upcomingBookingRes.data as ConsultationBooking | null;
+
+  if (businessProfileRes.error || latestRoadmapRes.error) {
+    throw new Error("Gagal memuat profil usaha atau roadmap.");
+  }
+  const businessName = businessProfile?.business_name || latestRoadmap?.business_name;
+  const description = (businessProfile?.product_description || latestRoadmap?.business_summary || "").trim();
+  const descriptionWords = description.split(/\s+/);
+  const businessDescription = descriptionWords.length > 150
+    ? descriptionWords.slice(0, 150).join(" ") + "…"
+    : description;
 
   let stages: RoadmapStage[] = [];
   let tasks: RoadmapTask[] = [];
@@ -134,6 +140,7 @@ export default async function DashboardPage() {
         .eq("user_id", user.id)
         .order("task_order", { ascending: true }),
     ]);
+    if (stagesRes.error || tasksRes.error) throw new Error("Gagal memuat progres tugas.");
     stages = (stagesRes.data ?? []) as RoadmapStage[];
     tasks = (tasksRes.data ?? []) as RoadmapTask[];
   }
@@ -141,177 +148,107 @@ export default async function DashboardPage() {
   const completedTasksCount = tasks.filter(
     (t) => t.status === "completed"
   ).length;
-  const inProgressTasksCount = tasks.filter(
-    (t) => t.status === "in_progress"
-  ).length;
+  const activeTasks = tasks.filter((task) => task.status === "in_progress");
   const totalTasksCount = tasks.length;
-
-  const roadmapQuotaPercent =
-    usageSummary.roadmap.limit > 0
-      ? Math.min(
-          100,
-          Math.round(
-            (usageSummary.roadmap.remaining / usageSummary.roadmap.limit) * 100
-          )
-        )
-      : 0;
+  const visibleProgress = getTaskProgressPercentage(completedTasksCount, totalTasksCount);
+  const today = getJakartaDateString();
+  const weekAhead = new Date(today + "T00:00:00Z");
+  weekAhead.setUTCDate(weekAhead.getUTCDate() + 7);
+  const reminders = tasks.filter((task) =>
+    task.status !== "completed" && task.due_on && task.due_on <= weekAhead.toISOString().slice(0, 10)
+  ).sort((a, b) => (a.due_on ?? "").localeCompare(b.due_on ?? ""));
+  const reminderDate = new Intl.DateTimeFormat("id-ID", { dateStyle: "medium", timeZone: "Asia/Jakarta" });
 
   return (
-    <div className="space-y-8">
-      {/* Deep Forest Hero Banner inspired by Reference Image 2 ("We Drive Growth That Matters") */}
-      <section className="rounded-xl bg-[#172B25] border border-[#125642] p-6 sm:p-7 text-[#FFFFFF]">
-        <div className="flex flex-col gap-6 lg:flex-row lg:items-center lg:justify-between">
-          <div className="space-y-2 max-w-xl">
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="inline-flex items-center gap-1.5 rounded-md bg-[#125642] border border-[#1B8366] px-2.5 py-1 text-xs font-semibold text-[#E8F4F0]">
-                <Sparkles className="h-3.5 w-3.5 text-[#B7DCCF]" />
-                <span>{usageSummary.entitlement.name}</span>
-              </span>
-              {businessProfile && (
-                <span className="rounded-md bg-[#125642] px-2.5 py-1 text-xs text-[#B7DCCF]">
-                  {businessProfile.business_name} •{" "}
-                  {STAGE_LABELS[businessProfile.business_stage]}
-                </span>
-              )}
-            </div>
-            <h1 className="font-heading text-2xl sm:text-[30px] font-bold leading-[1.25] text-[#FFFFFF]">
-              Halo, {firstName}! Selamat datang kembali.
-            </h1>
-            <p className="text-sm text-[#E8F4F0]">
-              Pantau progres eksekusi roadmap bisnis Anda, kelola prioritas
-              tugas mingguan, dan diskusikan strategi bersama asisten AI.
-            </p>
-          </div>
+    <div className="space-y-6 sm:space-y-8">
+      <header className="border-b border-border-base pt-1 pb-6 sm:pt-2 sm:pb-8">
+        <h1 className="font-heading text-3xl font-bold leading-tight text-text-primary [overflow-wrap:anywhere] sm:text-4xl">
+          <span className="block">Halo, {firstName}!</span>
+          <span className="block">Selamat Datang Kembali.</span>
+        </h1>
+        <p className="mt-2 text-sm text-text-secondary sm:mt-3">{plan.name}</p>
+      </header>
 
-          <div className="flex flex-wrap items-center gap-3 shrink-0">
-            <Link
-              href="/roadmaps/new"
-              className="inline-flex items-center gap-2 rounded-lg bg-[#1B8366] px-4 py-2.5 text-sm font-semibold text-[#FFFFFF] transition-colors hover:bg-[#166B53]"
-            >
-              <Plus className="h-4 w-4" />
-              <span>Buat Roadmap Baru</span>
-            </Link>
-            <Link
-              href="/assistant"
-              className="inline-flex items-center gap-2 rounded-lg bg-[#FFFFFF] px-4 py-2.5 text-sm font-semibold text-[#172B25] transition-colors hover:bg-[#E8F4F0]"
-            >
-              <span>Tanya AI Assistant</span>
-            </Link>
+      <section aria-labelledby="business-profile-title" className="w-full rounded-xl border border-border-base bg-surface p-5 sm:p-7">
+        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+          <h2 id="business-profile-title" className="text-sm font-semibold text-text-secondary">Profil Usaha</h2>
+          <Link href="/onboarding" className="text-sm font-semibold text-primary-hover hover:underline">
+            {businessProfile ? "Perbarui profil" : "Lengkapi profil"}
+          </Link>
+        </div>
+
+        <p className="mt-2 font-heading text-2xl font-bold leading-tight [overflow-wrap:anywhere] sm:text-4xl">
+          {businessName || "Profil usaha belum diisi"}
+        </p>
+        <p className="mt-2 max-w-3xl whitespace-pre-line text-sm leading-relaxed text-text-secondary [overflow-wrap:anywhere] sm:text-base">
+          {businessDescription || "Tambahkan deskripsi singkat tentang produk atau jasa Anda."}
+        </p>
+
+        <div className="mt-6 space-y-2">
+          <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 text-sm">
+            <p id="business-task-progress" className="font-semibold">Progres Eksekusi Tugas</p>
+            <p className="font-semibold tabular-nums text-primary-hover">{visibleProgress}%</p>
           </div>
+          <div
+            role="progressbar"
+            aria-labelledby="business-task-progress"
+            aria-valuemin={0}
+            aria-valuemax={100}
+            aria-valuenow={visibleProgress}
+            aria-valuetext={completedTasksCount + " dari " + totalTasksCount + " tugas selesai"}
+            className="h-2.5 overflow-hidden rounded-full bg-[#EEF2F0]"
+          >
+            <div className="h-full rounded-full bg-[#1B8366]" style={{ width: visibleProgress + "%" }} />
+          </div>
+          <p className="text-xs tabular-nums text-text-secondary">
+            {completedTasksCount} dari {totalTasksCount} tugas selesai
+          </p>
+        </div>
+
+        <div className="mt-5 space-y-2">
+          <h3 className="text-sm font-semibold">Tugas yang dikerjakan saat ini</h3>
+          {activeTasks.length ? (
+            <ul className="flex flex-wrap gap-x-5 gap-y-2 text-sm">
+              {activeTasks.map((task) => (
+                <li key={task.id} className="min-w-0">
+                  <Link
+                    href={'/roadmaps/' + task.roadmap_id + '/tasks/' + task.id}
+                    className="font-medium text-primary-hover underline decoration-[#B7DCCF] underline-offset-4 [overflow-wrap:anywhere] hover:decoration-current"
+                  >
+                    {task.title}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="text-sm text-text-secondary">Belum ada tugas yang sedang dikerjakan.</p>
+          )}
         </div>
       </section>
 
-      {/* 3 Metric Cards Row */}
-      <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
-        {/* Card 1: Sisa Kuota AI Hari Ini */}
-        <div className="rounded-xl border border-[#B7DCCF] bg-[#E8F4F0]/60 p-5 space-y-3">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold text-[#52645D]">
-              Sisa Kuota AI Hari Ini
-            </span>
-            <Link
-              href="/settings/subscription"
-              className="text-xs font-semibold text-[#1B8366] hover:underline"
-            >
-              Kelola Paket
-            </Link>
-          </div>
-          <p className="font-heading text-2xl font-bold text-[#172B25]">
-            {usageSummary.roadmap.remaining} / {usageSummary.roadmap.limit}{" "}
-            Roadmap
-          </p>
-          <div className="h-2 w-full overflow-hidden rounded-full bg-[#FFFFFF] border border-[#B7DCCF]">
-            <div
-              className="h-full rounded-full bg-[#1B8366]"
-              style={{ width: `${roadmapQuotaPercent}%` }}
-            />
-          </div>
-          <p className="text-xs text-[#718078]">
-            {usageSummary.entitlement.canAccessAssistant
-              ? `Pesan AI: sisa ${usageSummary.assistant.remaining}/${usageSummary.assistant.limit} • Reset 00:00 WIB`
-              : "Reset otomatis pukul 00:00 WIB"}
-          </p>
+      <section className="grid gap-4 lg:grid-cols-2">
+        <div className="space-y-3 rounded-xl border border-border-base bg-surface p-5">
+          <h2 className="text-lg">Lencana progres</h2>
+          {completedTasksCount > 0 ? <div className="flex flex-wrap gap-2">
+            <Badge variant="completed">Tugas pertama selesai</Badge>
+            {visibleProgress >= 50 && <Badge variant="completed">Setengah jalan</Badge>}
+            {visibleProgress === 100 && <Badge variant="completed">Semua tugas terbuka selesai</Badge>}
+          </div> : <p className="text-sm text-text-secondary">Selesaikan tugas pertama untuk mendapatkan lencana.</p>}
         </div>
-
-        {/* Card 2: Tugas Selesai */}
-        <div className="rounded-xl border border-[#E1E8E4] bg-[#FFFFFF] p-5 flex items-center justify-between gap-4">
-          <div className="space-y-1">
-            <span className="text-xs font-semibold text-[#52645D]">
-              Progres Eksekusi Tugas
-            </span>
-            <p className="font-heading text-2xl font-bold text-[#172B25]">
-              {completedTasksCount} dari {totalTasksCount}
-            </p>
-            <p className="text-xs text-[#718078]">
-              {inProgressTasksCount > 0
-                ? `${inProgressTasksCount} tugas sedang dikerjakan`
-                : latestRoadmap
-                ? `Roadmap Versi ${latestRoadmap.version}`
-                : "Belum ada task aktif"}
-            </p>
-          </div>
-          <div className="flex h-16 w-16 shrink-0 items-center justify-center rounded-full border-4 border-[#1B8366] bg-[#E8F4F0]">
-            <span className="font-heading text-sm font-bold text-[#172B25]">
-              {latestRoadmap ? `${latestRoadmap.progress_percentage}%` : "0%"}
-            </span>
-          </div>
+        <div className="space-y-3 rounded-xl border border-border-base bg-surface p-5">
+          <h2 className="text-lg">Pengingat tugas</h2>
+          {reminders.length ? <ul className="space-y-2">
+            {reminders.map((task) => <li key={task.id} className="flex flex-wrap justify-between gap-2 text-sm">
+              <Link className="font-semibold text-primary-hover hover:underline"
+                href={'/roadmaps/' + task.roadmap_id + '/tasks/' + task.id}>{task.title}</Link>
+              <span className="text-text-secondary">
+                {task.due_on && reminderDate.format(new Date(task.due_on + "T00:00:00Z"))}
+                {task.due_on && task.due_on < today && " · Terlewat"}
+              </span>
+            </li>)}
+          </ul> : <p className="text-sm text-text-secondary">Belum ada tugas yang jatuh tempo dalam tujuh hari ke depan.</p>}
         </div>
-
-        {/* Card 3: Jadwal Mentor / Status Profil Usaha */}
-        <div className="rounded-xl border border-[#E1E8E4] bg-[#FFFFFF] p-5 space-y-2">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold text-[#52645D]">
-              {upcomingBooking ? "Jadwal Mentor Terdekat" : "Profil Usaha"}
-            </span>
-            <Link
-              href={upcomingBooking ? "/consultations" : "/onboarding"}
-              className="text-xs font-semibold text-[#1B8366] hover:underline"
-            >
-              {upcomingBooking ? "Lihat Sesi" : "Perbarui"}
-            </Link>
-          </div>
-
-          {upcomingBooking && upcomingBooking.availability ? (
-            <>
-              <p className="font-heading text-xl font-bold text-[#172B25]">
-                {new Intl.DateTimeFormat("id-ID", {
-                  weekday: "short",
-                  day: "numeric",
-                  month: "short",
-                  hour: "2-digit",
-                  minute: "2-digit",
-                  timeZone: "Asia/Jakarta",
-                }).format(new Date(upcomingBooking.availability.slot_start))}{" "}
-                WIB
-              </p>
-              <p className="text-xs text-[#52645D] truncate">
-                {upcomingBooking.mentor?.full_name} • Sesi{" "}
-                {upcomingBooking.mentor?.session_duration_minutes ?? 45} Menit
-              </p>
-            </>
-          ) : businessProfile ? (
-            <>
-              <p className="font-heading text-xl font-bold text-[#172B25] truncate">
-                {businessProfile.business_name}
-              </p>
-              <p className="text-xs text-[#52645D]">
-                {businessProfile.industry_category} •{" "}
-                {STAGE_LABELS[businessProfile.business_stage] ??
-                  businessProfile.business_stage}
-              </p>
-            </>
-          ) : (
-            <>
-              <p className="font-heading text-lg font-bold text-[#172B25]">
-                Belum Diisi
-              </p>
-              <p className="text-xs text-[#52645D]">
-                Lengkapi profil bisnis agar analisis AI lebih presisi.
-              </p>
-            </>
-          )}
-        </div>
-      </div>
+      </section>
 
       {/* Main Active Roadmap Card */}
       {latestRoadmap ? (
@@ -326,10 +263,9 @@ export default async function DashboardPage() {
                   <h2 className="font-heading text-xl font-bold text-[#172B25]">
                     {latestRoadmap.title}
                   </h2>
-                  <Badge variant="neutral">Versi {latestRoadmap.version}</Badge>
+                  {plan.hasVersionHistory && <Badge variant="neutral">Versi {latestRoadmap.version}</Badge>}
                 </div>
                 <p className="mt-0.5 text-sm text-[#52645D]">
-                  {latestRoadmap.business_name} •{" "}
                   {latestRoadmap.operational_location}
                 </p>
               </div>
@@ -338,23 +274,6 @@ export default async function DashboardPage() {
               {latestRoadmap.industry_category} •{" "}
               {STAGE_LABELS[latestRoadmap.business_stage]}
             </Badge>
-          </div>
-
-          {/* Progress Bar (Reference Image 3 style) */}
-          <div className="space-y-2">
-            <div className="flex items-center justify-between text-sm font-semibold text-[#172B25]">
-              <span>Progres Penyelesaian Tahapan</span>
-              <span className="text-[#1B8366]">
-                {latestRoadmap.progress_percentage}% Selesai (
-                {completedTasksCount}/{totalTasksCount} Tugas)
-              </span>
-            </div>
-            <div className="h-2.5 w-full overflow-hidden rounded-full bg-[#E8F4F0]">
-              <div
-                className="h-full rounded-full bg-[#1B8366] transition-all"
-                style={{ width: `${latestRoadmap.progress_percentage}%` }}
-              />
-            </div>
           </div>
 
           {/* Vertical Stepper Preview of Stages */}
@@ -501,7 +420,7 @@ export default async function DashboardPage() {
                 <Briefcase className="h-4 w-4 text-[#1B8366]" />
               )}
               <h2 className="font-heading text-lg font-bold text-[#172B25]">
-                Pendampingan & Direktori Mentor
+                Pendampingan mentor
               </h2>
             </div>
             <Link
@@ -512,19 +431,22 @@ export default async function DashboardPage() {
             </Link>
           </div>
 
-          <p className="text-sm text-[#52645D]">
-            Perbarui konteks bisnis Anda secara berkala atau jadwalkan sesi
-            konsultasi 1-on-1 bersama mentor praktisi untuk membedah strategi
-            operasional dan pemasaran.
-          </p>
+          {upcomingBooking?.availability ? (
+            <div className="space-y-1 text-sm text-text-secondary">
+              <Link href="/consultations" className="font-semibold text-primary-hover hover:underline">
+                {new Intl.DateTimeFormat("id-ID", {
+                  dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Jakarta",
+                }).format(new Date(upcomingBooking.availability.slot_start))} WIB
+              </Link>
+              {upcomingBooking.mentor && <p>{upcomingBooking.mentor.full_name}</p>}
+            </div>
+          ) : (
+            <p className="text-sm text-text-secondary">
+              Temukan mentor untuk membahas strategi dan pengembangan usaha Anda.
+            </p>
+          )}
 
           <div className="flex flex-wrap gap-3 pt-1">
-            <Link
-              href="/onboarding"
-              className="rounded-lg border border-[#C8D4CE] bg-[#FFFFFF] px-3.5 py-2 text-xs font-medium text-[#172B25] hover:bg-[#F8FAF9]"
-            >
-              Perbarui Profil Usaha
-            </Link>
             <Link
               href="/mentors"
               className="rounded-lg bg-[#E8F4F0] border border-[#B7DCCF] px-3.5 py-2 text-xs font-medium text-[#1B8366] hover:bg-[#B7DCCF]"

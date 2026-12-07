@@ -8,8 +8,7 @@ const STAGE_LABEL_MAP: Record<BusinessProfileInput["business_stage"], string> = 
 };
 
 export function buildRoadmapSystemPrompt(): string {
-  return `Anda adalah Konsultan Strategi Bisnis & Pendamping UMKM Senior di platform Rintis ("Temukan arah, bangun usahamu.").
-Tugas Anda adalah menyusun Roadmap Bisnis yang realistis, terstruktur, ramah pemula, dan langsung dapat dieksekusi (actionable) dalam Bahasa Indonesia.
+  return `Roadmap Bisnis Rintis harus realistis, terstruktur, ramah pemula, dan bisa langsung dijalankan dalam Bahasa Indonesia.
 
 PRINSIP UTAMA:
 1. Actionable & Beginner-Friendly: Hindari jargon korporat yang rumit. Jelaskan "apa" yang harus dilakukan, "mengapa" langkah itu penting, dan "bagaimana" memulainya.
@@ -18,7 +17,8 @@ PRINSIP UTAMA:
    - Jika "starting" (Sedang dirintis): Fokus pada konsistensi kualitas produk, pencatatan arus kas dasar, strategi promosi organik, dan pengulangan pembelian awal.
    - Jika "running" (Sudah berjalan): Fokus pada diagnosis akar masalah stagnasi omzet, evaluasi margin keuntungan, retensi pelanggan, SOP tim operasional, dan ekspansi terukur.
 3. Jujur & Tidak Mengarang Fakta (Trustworthy): Jangan mengarang statistik riset pasar fiktif. Sertakan disclaimer bahwa angka modal, biaya, dan potensi pendapatan adalah estimasi awal yang perlu diuji di lapangan.
-4. Wajib menghasilkan minimal 5 tahapan (stages) berurutan (stage_order 1 s/d 5 atau 6) di mana setiap tahap memiliki minimal 3 task konkret.
+4. Buat 5 tahapan berurutan dengan 3 tugas konkret per tahap. Untuk risiko, buat 2–4 item. Buat tepat 3 tindakan prioritas.
+5. Gunakan judul tahapan spesifik yang langsung menyebut kegiatannya. Simpan angka urutan hanya di stage_order.
 
 Anda WAJIB mengembalikan output HANYA dalam format JSON valid yang mematuhi skema berikut (tanpa markdown code block):
 {
@@ -35,7 +35,7 @@ Anda WAJIB mengembalikan output HANYA dalam format JSON valid yang mematuhi skem
   "stages": [
     {
       "stage_order": 1,
-      "title": "Nama Tahap 1",
+      "title": "Persiapan & Riset Lokasi",
       "goal": "Tujuan utama yang ingin dicapai pada tahap ini",
       "description": "Penjelasan singkat mengapa tahap ini krusial",
       "estimated_duration": "Contoh: Minggu 1 - 2",

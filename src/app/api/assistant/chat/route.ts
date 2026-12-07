@@ -1,3 +1,4 @@
+import { getAppSession } from "@/lib/supabase/app-session";
 import { NextResponse } from "next/server";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { AssistantChatRequestSchema } from "@/lib/validations/assistant";
@@ -12,6 +13,8 @@ import {
 } from "@/lib/ai/gemini";
 import type { AIMessage, Roadmap } from "@/types/database";
 
+export const maxDuration = 90;
+
 export async function POST(request: Request) {
   try {
     // Langkah 1: Verifikasi autentikasi pengguna
@@ -19,7 +22,7 @@ export async function POST(request: Request) {
     const {
       data: { user },
       error: authError,
-    } = await supabase.auth.getUser();
+    } = await getAppSession(supabase);
 
     if (authError || !user) {
       return NextResponse.json(
@@ -65,7 +68,6 @@ export async function POST(request: Request) {
     }
 
     const quota = await checkAndIncrementDailyQuota(
-      supabase,
       user.id,
       "ai_assistant_message"
     );
@@ -73,8 +75,7 @@ export async function POST(request: Request) {
     if (!quota.allowed) {
       return NextResponse.json(
         {
-          error: `Kuota pesan AI Assistant harian Anda (${quota.dailyLimit} pesan/hari) telah habis untuk hari ini. Kuota akan di-reset pukul 00:00 WIB.`,
-          quota,
+          error: "Batas pemakaian wajar Asisten AI tercapai. Silakan coba lagi besok.",
         },
         { status: 429 }
       );
@@ -126,12 +127,7 @@ export async function POST(request: Request) {
 
     let linkedRoadmap: Roadmap | null = null;
     if (activeRoadmapId) {
-      const { data: rData } = await supabase
-        .from("roadmaps")
-        .select("*")
-        .eq("id", activeRoadmapId)
-        .eq("user_id", user.id)
-        .maybeSingle();
+      const { data: rData } = await supabase.rpc("read_full_roadmap", { document_id: activeRoadmapId }).maybeSingle<Roadmap>();
       linkedRoadmap = (rData as Roadmap | null) ?? null;
     }
 
@@ -140,10 +136,10 @@ export async function POST(request: Request) {
       .select("role, content")
       .eq("conversation_id", activeConversationId)
       .eq("user_id", user.id)
-      .order("created_at", { ascending: true })
+      .order("created_at", { ascending: false })
       .limit(10);
 
-    const history = (recentMessages ?? []) as Pick<
+    const history = [...(recentMessages ?? [])].reverse() as Pick<
       AIMessage,
       "role" | "content"
     >[];
@@ -193,7 +189,6 @@ export async function POST(request: Request) {
       conversationId: activeConversationId,
       userMessage: savedUserMessage,
       assistantMessage: savedAssistantMessage,
-      quota,
     });
   } catch (error) {
     if (error instanceof GeminiServiceError) {

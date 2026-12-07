@@ -3,7 +3,7 @@
 import React, { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Compass } from "lucide-react";
+import { BrandLogo } from "@/components/ui/BrandLogo";
 import { createBrowserSupabaseClient } from "@/lib/supabase/client";
 import { Button } from "@/components/ui/Button";
 import { AlertBanner } from "@/components/ui/AlertBanner";
@@ -100,17 +100,7 @@ export default function RegisterPage() {
     <div className="min-h-screen flex flex-col justify-between bg-[#F8FAF9] px-4 py-8">
       <div className="mx-auto w-full max-w-6xl">
         <Link href="/" className="inline-flex items-center gap-2.5">
-          <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-[#1B8366] text-[#FFFFFF]">
-            <Compass className="h-5 w-5" />
-          </span>
-          <div>
-            <span className="block font-heading text-lg font-bold leading-none text-[#172B25]">
-              Rintis
-            </span>
-            <span className="text-[11px] font-medium text-[#718078]">
-              Temukan arah, bangun usahamu
-            </span>
-          </div>
+          <BrandLogo preload className="w-52" />
         </Link>
       </div>
 
