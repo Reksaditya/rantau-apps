@@ -22,11 +22,13 @@ const response = (text) => new Response(JSON.stringify({
 
 test("Gemini transport sends JSON Schema, validates each result, and completes chat", async () => {
   const requests = [];
-  mock.method(globalThis, "fetch", async (_url, init) => {
+  mock.method(globalThis, "fetch", async (url, init) => {
+    assert.equal(new URL(url).hostname, "generativelanguage.googleapis.com");
     const body = JSON.parse(init.body);
     requests.push(body);
     const schema = body.generationConfig.responseJsonSchema;
     assert.equal(body.generationConfig.responseMimeType, "application/json");
+    assert.equal("temperature" in body.generationConfig, false);
     if (schema.properties.specialists) return response(JSON.stringify({ specialists: ["finance"] }));
     if (schema.properties.reply) return response(JSON.stringify({ reply: "Hitung biaya lalu uji harga dengan pesanan kecil." }));
     return response(JSON.stringify({
@@ -38,6 +40,28 @@ test("Gemini transport sends JSON Schema, validates each result, and completes c
   assert.match(await send(), /Hitung biaya/);
   assert.equal(requests.length, 3);
 });
+
+for (const [status, providerMessage, code] of [
+  [400, "API_KEY_INVALID", "AI_CREDENTIALS"],
+  [400, "Schema rejected", "AI_REQUEST"],
+  [403, "Permission denied", "AI_ACCESS"],
+  [404, "Model unavailable", "AI_MODEL"],
+  [503, "Service unavailable", "AI_UNAVAILABLE"],
+]) {
+  test(`Gemini classifies provider HTTP ${status} as ${code} without copying the raw error`, async () => {
+    const report = mock.method(console, "warn", () => {});
+    mock.method(globalThis, "fetch", async () => Response.json({
+      error: { code: status, message: providerMessage + " sensitive-provider-details" },
+    }, { status }));
+
+    await assert.rejects(generateBusinessRoadmapWithAI({ business_name: "Uji katering" }), (error) =>
+      error instanceof GeminiServiceError && error.code === code && error.statusCode === 502 &&
+      !error.message.includes("sensitive-provider-details"));
+    assert.deepEqual(report.mock.calls[0].arguments, [
+      "Gemini request failed", { agent: "roadmap_coordinator", providerStatus: status, code },
+    ]);
+  });
+}
 
 test("Gemini rate limit maps to 429 without automatic retry or leaked provider details", async () => {
   const fetch = mock.method(globalThis, "fetch", async () => new Response(JSON.stringify({

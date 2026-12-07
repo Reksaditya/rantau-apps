@@ -1,5 +1,5 @@
 import "server-only";
-import { GoogleGenAI, type Part } from "@google/genai";
+import { ApiError, GoogleGenAI, type Part } from "@google/genai";
 import { z } from "zod";
 import { assertGeminiConfigured } from "@/lib/env";
 import {
@@ -11,14 +11,44 @@ import {
 import type { BusinessProfileInput, RoadmapAIResponse } from "@/lib/validations/roadmap";
 import { TaskFeedbackSchema, type TaskFeedback } from "@/lib/validations/task-submission";
 
-export class GeminiServiceError extends Error {
-  public readonly statusCode: number;
+const GEMINI_FAILURES = {
+  AI_CONFIG: { status: 500, message: "Konfigurasi GEMINI_API_KEY belum lengkap di server Rintis." },
+  AI_CREDENTIALS: { status: 502, message: "Layanan AI menolak kredensial Rintis. Hubungi pengelola aplikasi." },
+  AI_ACCESS: { status: 502, message: "Layanan AI menolak akses proyek Rintis. Hubungi pengelola aplikasi." },
+  AI_MODEL: { status: 502, message: "Model AI yang dikonfigurasi belum tersedia untuk Rintis." },
+  AI_REQUEST: { status: 502, message: "Layanan AI menolak format permintaan Rintis. Hubungi pengelola aplikasi." },
+  AI_RATE_LIMIT: { status: 429, message: "Batas pemakaian layanan AI tercapai. Silakan coba beberapa saat lagi." },
+  AI_TIMEOUT: { status: 502, message: "Penyusunan oleh tim AI melewati batas waktu. Silakan coba kembali." },
+  AI_UNAVAILABLE: { status: 502, message: "Layanan AI belum bisa dihubungi. Silakan coba beberapa saat lagi." },
+  AI_EMPTY_OUTPUT: { status: 502, message: "Layanan AI tidak mengembalikan hasil. Silakan coba kembali." },
+  AI_INVALID_OUTPUT: { status: 502, message: "Hasil salah satu agen AI belum sesuai format. Silakan coba kembali." },
+} as const;
 
-  constructor(message: string, statusCode = 502) {
-    super(message);
+type GeminiFailureCode = keyof typeof GEMINI_FAILURES;
+
+export class GeminiServiceError extends Error {
+  readonly code: GeminiFailureCode;
+  readonly statusCode: number;
+
+  constructor(code: GeminiFailureCode) {
+    super(GEMINI_FAILURES[code].message);
     this.name = "GeminiServiceError";
-    this.statusCode = statusCode;
+    this.code = code;
+    this.statusCode = GEMINI_FAILURES[code].status;
   }
+}
+
+function classifyRequestFailure(error: unknown, status: number | undefined, aborted: boolean): GeminiFailureCode {
+  const message = error instanceof Error ? error.message : "";
+  if (aborted || status === 408 || status === 504 || /timeout|timed out|abort/i.test(message)) return "AI_TIMEOUT";
+  if (status === 401 || /\bAPI_KEY_INVALID\b|\bAPI_KEY_EXPIRED\b|api key (?:not valid|was reported as leaked)/i.test(message)) {
+    return "AI_CREDENTIALS";
+  }
+  if (status === 402 || status === 403) return "AI_ACCESS";
+  if (status === 404) return "AI_MODEL";
+  if (status === 429) return "AI_RATE_LIMIT";
+  if (status === 400 || status === 422) return "AI_REQUEST";
+  return "AI_UNAVAILABLE";
 }
 
 function buildResponseSchema(schema: z.ZodType): unknown {
@@ -40,7 +70,7 @@ function buildResponseSchema(schema: z.ZodType): unknown {
 
 function createGeminiAgentRunner(attachments: Part[] = []): AgentRunner {
   const { geminiApiKey, geminiModel } = assertGeminiConfigured();
-  const ai = new GoogleGenAI({ apiKey: geminiApiKey });
+  const ai = new GoogleGenAI({ apiKey: geminiApiKey, enterprise: false });
 
   return async (request) => {
     request.signal.throwIfAborted();
@@ -51,22 +81,26 @@ function createGeminiAgentRunner(attachments: Part[] = []): AgentRunner {
         systemInstruction: request.systemInstruction,
         responseMimeType: "application/json",
         responseJsonSchema: buildResponseSchema(request.schema),
-        temperature: 0.3,
         maxOutputTokens: request.maxOutputTokens,
         // Keep the budget predictable: no hidden SDK retries on 429/5xx.
         httpOptions: { timeout: 60000, retryOptions: { attempts: 1 } },
         abortSignal: request.signal,
       },
+    }).catch((error: unknown) => {
+      const providerStatus = error instanceof ApiError ? error.status : undefined;
+      const code = classifyRequestFailure(error, providerStatus, request.signal.aborted);
+      console.warn("Gemini request failed", { agent: request.id, providerStatus, code });
+      throw new GeminiServiceError(code);
     });
 
     const rawText = response.text?.trim();
     if (!rawText) {
-      throw new GeminiServiceError("Layanan AI tidak mengembalikan hasil. Silakan coba kembali.");
+      throw new GeminiServiceError("AI_EMPTY_OUTPUT");
     }
     try {
       return request.schema.parse(JSON.parse(rawText));
     } catch {
-      throw new GeminiServiceError("Hasil salah satu agen AI belum sesuai format. Silakan coba kembali.");
+      throw new GeminiServiceError("AI_INVALID_OUTPUT");
     }
   };
 }
@@ -82,22 +116,10 @@ async function runWorkflow<T>(
     return await workflow(createGeminiAgentRunner(attachments), controller.signal);
   } catch (error) {
     if (error instanceof GeminiServiceError) throw error;
-    const message = error instanceof Error ? error.message : String(error);
-    if (message.includes("Konfigurasi Google Gemini API")) {
-      throw new GeminiServiceError(message, 500);
+    if (error instanceof Error && error.message.startsWith("Konfigurasi Google Gemini API")) {
+      throw new GeminiServiceError("AI_CONFIG");
     }
-    const status = typeof error === "object" && error !== null && "status" in error
-      ? error.status : undefined;
-    if (status === 429 || /\b429\b|quota|rate limit/i.test(message)) {
-      throw new GeminiServiceError(
-        "Layanan AI sedang sibuk (batas permintaan API tercapai). Silakan tunggu sekitar 1 menit lalu coba kembali.",
-        429
-      );
-    }
-    if (controller.signal.aborted || /timeout|timed out|abort/i.test(message)) {
-      throw new GeminiServiceError("Penyusunan oleh tim AI melewati batas waktu. Silakan coba kembali.");
-    }
-    throw new GeminiServiceError("Terjadi kendala saat menghubungi tim AI Rintis. Silakan coba kembali.");
+    throw new GeminiServiceError(classifyRequestFailure(error, undefined, controller.signal.aborted));
   } finally {
     clearTimeout(timer);
     // Cancel other specialists when any required agent fails.

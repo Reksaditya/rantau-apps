@@ -43,8 +43,8 @@ export function getPublicEnv(): PublicEnvConfig {
 export function getServerEnv(): ServerEnvConfig {
   const publicEnv = getPublicEnv();
   const supabaseServiceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY || "";
-  const geminiApiKey = process.env.GEMINI_API_KEY || "";
-  const geminiModel = process.env.GEMINI_MODEL || "gemini-2.5-flash";
+  const geminiApiKey = process.env.GEMINI_API_KEY?.trim() || "";
+  const geminiModel = process.env.GEMINI_MODEL?.trim() || "gemini-2.5-flash";
 
   const isGeminiConfigured = !isPlaceholder(geminiApiKey);
 
