@@ -89,7 +89,7 @@ function createGeminiAgentRunner(attachments: Part[] = []): AgentRunner {
     }).catch((error: unknown) => {
       const providerStatus = error instanceof ApiError ? error.status : undefined;
       const code = classifyRequestFailure(error, providerStatus, request.signal.aborted);
-      console.warn("Gemini request failed", { agent: request.id, providerStatus, code });
+      console.warn(`Gemini request failed (${code}, agent=${request.id}, providerStatus=${providerStatus ?? "none"})`);
       throw new GeminiServiceError(code);
     });
 

@@ -58,7 +58,7 @@ for (const [status, providerMessage, code] of [
       error instanceof GeminiServiceError && error.code === code && error.statusCode === 502 &&
       !error.message.includes("sensitive-provider-details"));
     assert.deepEqual(report.mock.calls[0].arguments, [
-      "Gemini request failed", { agent: "roadmap_coordinator", providerStatus: status, code },
+      `Gemini request failed (${code}, agent=roadmap_coordinator, providerStatus=${status})`,
     ]);
   });
 }
